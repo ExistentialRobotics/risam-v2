@@ -1,0 +1,151 @@
+/** @brief Robust Incremental Smoothing and Mapping (riSAM) is a encapsulates the iSAM2 algorithm for solving
+ * incremental SLAM optimization robustly. riSAM uses an efficient form of Graduated Non-Convexity to preform this
+ * optimization robust to outlier measurements.
+ *
+ *  @author Dan McGann
+ *  @date Feb 2024
+ */
+#pragma once
+#include <gtsam/nonlinear/ISAM2.h>
+
+#include "risam/DoglegLineSearch.h"
+#include "risam/ExtendedISAM2.h"
+
+using namespace gtsam;
+namespace risam {
+
+class RISAM {
+  /** TYPES **/
+ public:
+  /** @brief Struct Containing all configuration parameters for riSAM
+   * See below for details on each parameters
+   */
+  struct RISAMParams {
+    /// @brief Explicit constructor to use default values
+    explicit RISAMParams() = default;
+    /// @brief The parameters for the encapsulated iSAM2 algorithm @Note some are overriden in RISAM::RISAM()
+    ISAM2Params isam2_params;
+    /// @brief Optional params for custom incremental trust region methods
+    std::optional<ExtendedISAM2::ExtendedOptimizationParams> optimization_params = DoglegLineSearchParams();
+
+    /// @brief Flag to increment mu_init when we converge in values for outlier factors
+    // See RISAM::IncrementMuInit for details
+    bool increment_outlier_mu{true};
+    /// @brief Increment mu_init if chi^2 > upper bound
+    double outlier_mu_chisq_upper_bound{0.9};
+    /// @brief  Decrement mu_init if chi^2 < lower bound
+    double outlier_mu_chisq_lower_bound{0.25};
+    /// @brief Average variable delta.norm() threshold used to identify variable convergence
+    double outlier_mu_avg_var_convergence_thresh{0.01};
+  };
+
+  /** FIELDS **/
+ protected:
+  /// @brief Configuration parameters for the riSAM algorithm
+  RISAMParams params_;
+  /// @brief The encapsulated iSAM2 algorithm. We use ExtendedISAM2 to get some additional functionality see
+  /// ExtendedISAM2 for details
+  std::unique_ptr<ExtendedISAM2> solver_;
+  /// @brief The current control parameter values for all factors. If factor i is a GraduatedFactor mu_[i] is a
+  /// reference to that factors internal state. If factor i is not Graduated mu_[i] is a pointer to a value of Zero
+  FastVector<std::shared_ptr<double>> mu_;
+  /// @brief The current initial control parameter values for all factors. If factor i is not Graduated mu_[i] is a
+  /// pointer to a value of Zero
+  FastVector<std::shared_ptr<double>> mu_inits_;
+  /// @brief The set of GraduatedFactors that have been convexified since the last mu_init_ increment
+  /// These are the factors that we can increment mu's for the next time variables converge.
+  FastSet<size_t> factors_to_check_status_;
+
+  /**
+   * RISAM maintains its own variable index and factors. These match exactly that of the underlying iSAM2 solver, but
+   * lead it since we update RISAM housekeeping before updating the underlying solver.
+   */
+  /// @brief VariableIndex for the underlying system matches that of solver_ after every update
+  VariableIndex variable_index_;
+  /// @brief The Factors for the underlying system matches that of solver_ after every update
+  NonlinearFactorGraph factors_;
+
+  /** INTERFACE **/
+ public:
+  /** @brief Constructs an instance of the riSAM algorithm with provided configuration. Note this constructor will
+   * override some values in params.isam2_params.
+   * @param params: The configuration parameters for this instance of riSAM
+   *
+   */
+  RISAM(const RISAMParams& params) : params_(params) {
+    // Override user preferences for iSAM2 params
+    params_.isam2_params.relinearizeSkip = 1;             // We must have relinearization skip as 1
+    params_.isam2_params.cacheLinearizedFactors = false;  // We must not use cached factors
+    /** Param override explanation
+     * To ensure that we update the current estimate theta_ after each intermediate GNC iteration we must use
+     * relinearizeSkip = 1 so that we allow relinearization at any step it is needed.
+     *
+     * For each intermediate GNC iteration we update mu_ values for convex GraduatedFactors to ensure that
+     * GraduatedFactors are linearized according to these mu_ values we must turn off caching that could result in old
+     * mu_ being used.
+     */
+
+    // Construct the encapsulated solver using the modified parameters.
+    solver_ = std::make_unique<ExtendedISAM2>(params_.isam2_params, params_.optimization_params);
+  }
+
+  /// @brief Update Interface. See ISAM2 docs for details as parameters match exactly
+  ISAM2Result update(const NonlinearFactorGraph& new_factors = NonlinearFactorGraph(),
+                     const Values& new_theta = Values(), const FactorIndices& remove_factor_indices = FactorIndices(),
+                     const boost::optional<FastMap<Key, int>>& constrained_keys = boost::none,
+                     const boost::optional<FastList<Key>>& no_relin_keys = boost::none,
+                     const boost::optional<FastList<Key>>& extra_reelim_keys = boost::none,
+                     bool force_relinearize = false);
+
+  /// @brief Update Interface. See ISAM2 docs for details as parameters match exactly
+  ISAM2Result update(const NonlinearFactorGraph& new_factors, const Values& new_theta,
+                     const ISAM2UpdateParams& update_params);
+
+  /// @brief Returns the current estimate from the solver
+  Values calculateEstimate();
+
+  /// @brief Returns the underlying factors of the system
+  NonlinearFactorGraph getFactorsUnsafe() { return factors_; }
+
+  /** HELPERS **/
+ protected:
+  /** @brief Preforms a robust update to the system.
+   * A robust update is required any time new_factors contains GraduatedFactors (i.e. there are potentially new
+   * inlier/outlier measurements)
+   * @see ISAM2::update for details on params
+   */
+  ISAM2Result updateRobust(const NonlinearFactorGraph& new_factors, const Values& new_theta,
+                           const ISAM2UpdateParams& update_params);
+
+  /** @brief Update housekeeping information for riSAM this involved:
+   * 1. Determining the indicies that each factor in new_factors will be inserted into
+   * 2. Update the riSAM fields: factors_ and variable_index_ (they will be ahead of those in solver_ until
+   * solver.update() is called)
+   * 3. Update mu_ and mu_init_ for the new factors
+   * @param new_factors: The new factors for the current update
+   * @param update_params: The update parameters for the current update
+   */
+  void updateHouseKeeping(const NonlinearFactorGraph& new_factors, const ISAM2UpdateParams& update_params);
+
+  /** @brief Extend or update mu and mu_init for new factors
+   * @param new_factors: The new factors for which to extend the containers
+   * @param new_factor_indicies: the indicies assigned to each new_factor
+   */
+  void augmentMu(const NonlinearFactorGraph& new_factors, const FactorIndices& new_factor_indices);
+
+  /** @brief Increments mu_inits_ for any factor recently convexified.
+   * Used to mitigate the long-term affect of measurements that we are confident are outliers
+   */
+  void incrementMuInits();
+
+  /** @brief Convexifies factors involved in the update
+   * Finds all factors inside the total affected set, and involved in the update defined by new factors.
+   * Marks those factors as convex and resets mu_ to the factors current mu_init_
+   * See RISAM::update for parameter details
+   * @returns The indicies of all factors convexified in the update defined by the given parameters.
+   */
+  std::set<FactorIndex> convexifyInvolvedFactors(const NonlinearFactorGraph& new_factors, const Values& new_theta,
+                                                 const ISAM2UpdateParams& update_params);
+};
+
+}  // namespace risam
