@@ -9,6 +9,7 @@
 #include <gtsam/base/FastVector.h>
 #include <gtsam/base/Matrix.h>
 
+#include <boost/math/distributions/chi_squared.hpp>
 #include <iostream>
 
 using namespace gtsam;
@@ -88,8 +89,12 @@ class SIGKernel : public GraduatedKernel {
   enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4 };
 
   struct Parameters {
+    /// @brief The Chi^2 thresh used to compute the shape parameter
+    const double chi2_thresh{0.95};
+    /// @brief The Degrees of freedom for the Chi^2 distribution
+    const size_t dof{3};
     /// @brief The shape parameter of the GM kernel
-    const double shape_param{3.0};
+    double shape_param{7.814727903251179};  // For 0.95 thresh and 3 dof
     /// @brief The update strategy to use for mu updates
     const MuUpdateStrategy mu_update_strat{MuUpdateStrategy::MCGANN_2023};
     /// @brief The update strategy to use for mu_init increments
@@ -98,8 +103,11 @@ class SIGKernel : public GraduatedKernel {
     /// @brief Default Constructor
     explicit Parameters() = default;
     /// @brief Parameterized Constructor
-    Parameters(double shape_param, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat)
-        : shape_param(shape_param), mu_update_strat(mu_update_strat), mu_init_inc_strat(mu_init_inc_strat) {}
+    Parameters(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat,
+               MuInitIncrementStrategy mu_init_inc_strat)
+        : chi2_thresh(chi2_thresh), dof(dof), mu_update_strat(mu_update_strat), mu_init_inc_strat(mu_init_inc_strat) {
+      this->shape_param = boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), 0.95);
+    }
     /// @brief Static Constructor to work around GCC Bug
     static Parameters Default() { return Parameters(); };
   };
@@ -111,15 +119,15 @@ class SIGKernel : public GraduatedKernel {
   /** @brief Params Constructor
    * @param params: The parameters to configure the kernel
    */
-  SIGKernel(const Parameters params = Parameters::Default()) : GraduatedKernel(0.0, 1.0), params_(params){};
+  SIGKernel(const Parameters params = Parameters::Default()) : GraduatedKernel(0.0, 1.0), params_(params) {};
 
   /** @brief Individual Parameter Constructor
    * @param shape_param: The shape parameter of the GM kernel
    * @param mu_update_strat: The update strategy to use for mu updates
    * @param mu_init_inc_strat: The update strategy to use for mu_init increments
    */
-  SIGKernel(double shape_param, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat)
-      : GraduatedKernel(0.0, 1.0), params_(Parameters(shape_param, mu_update_strat, mu_init_inc_strat)){};
+  SIGKernel(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat)
+      : GraduatedKernel(0.0, 1.0), params_(Parameters(chi2_thresh, dof, mu_update_strat, mu_init_inc_strat)) {};
 
   /** Interface **/
  public:
