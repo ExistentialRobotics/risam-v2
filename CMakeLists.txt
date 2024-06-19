@@ -7,8 +7,8 @@ include_directories(${GTSAM_INCLUDE_DIR})
 
 message(STATUS "================  risam  ======================")
 
-file(GLOB_RECURSE risam_srcs "*.cpp" "*.h")
+file(GLOB_RECURSE risam_srcs "risam/*/*.cpp" "risam/*/*.h")
 add_library(risam ${risam_srcs})
 target_link_libraries(risam gtsam)
-target_include_directories(risam PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(risam PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/risam/include")
 

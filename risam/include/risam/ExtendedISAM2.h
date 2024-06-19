@@ -19,10 +19,11 @@
  * - Optimizing using Additional algorithms like Dog-leg Line Search and D-iSAM2
  */
 #include <gtsam/nonlinear/ISAM2.h>
-#include <risam/DoglegLineSearch.h>
 
 #include <optional>
 #include <variant>
+
+#include "risam/DoglegLineSearch.h"
 
 using namespace gtsam;
 

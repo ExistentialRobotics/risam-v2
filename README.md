@@ -1,53 +1,69 @@
-# Robust Inference
-This package contains a number of algorithms to handle various robust SLAM scenarios. Its primary purpose however, is to house the first implementation of the robust incremental Smoothing and Mapping (riSAM) algorithm (see `risam/`). 
+# Robust Incremental Smoothing and Mapping (riSAM)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)  &nbsp;[<img src="media/rpl.png" height=20px>](https://rpl.ri.cmu.edu/)
+
+This package provides a re-implementation (Version 2) of the robust incremental Smoothing and Mapping (riSAM) algorithm (see `risam/`) as presented in our ICRA 2023 paper [1]. If you use this package please cite our paper:
 
 ```
-TODO risam bibtex
+@inproceedings{mcgann_risam_2023, 
+    title = {Robust Incremental Smoothing and Mapping ({riSAM})},
+    author = {D. McGann and J.G. Rogers III and M. Kaess},
+    fullauthor = {Daniel McGann and John G. Rogers III and Michael Kaess},
+    year = 2023,
+    booktitle = {Proc. IEEE Intl. Conf. on Robotics and Automation (ICRA)},
+    address = {London, {GB}}
+    pages = {4157-4163},
+}
 ```
+This paper can be accessed via [arXiv](https://arxiv.org/abs/2209.14359) or on [IEEE Xplore](https://ieeexplore.ieee.org/document/10161438).
 
-Note: The repo's original purpose was to investigate multi-hypothesis SLAM so there are some vestigial aspects to the repo from that purpose. This note is just to make that obvious when a reader comes across such langrage/code.
 
-## Structure
-* `experiments`: Contains implementations of prior works, interface for running the experiments published in the riSAM paper, and scripts for working with datasets.
+## Why reimplement riSAM?
+Our [original implementation of riSAM](https://github.com/rpl-cmu/risam) was left wanting from a software engineering perspective. 
+
+It implements riSAM by defining a class that inherits from iSAM2. To implement the algorithm in this way it required copying and modifying large chunks of the iSAM2 code from [gtsam](https://github.com/borglab/gtsam). This made the code complex and difficult to read, obfuscated the changes required to implement riSAM, and restricted the version of GTSAM that could be used with the original implementation. Additionally, it was released alongside the code and scripts that enable running the experiments from the ICRA 2023 paper. This made the original code difficult for developers to incorporate into their own project.
+
+This reimplementation strives to solve the problems above. We transition from a inheritance structure to a encapsulation design to simplify the code, and make it much easier to see the behavior of riSAM. This also permitted us to clean up the code, add documentation, and generally improve it for developers. Additionally, it should not be compatible with a wider variety of gtsam versions. Finally, we migrated the implementation away from the utility code for experiments to make it easy for developers to incorporate into their own projects! (See usage below)
+
+# RISAM Results
+
+riSAM is able to handle large amounts of outlier measurements (tested up to 90% outliers)
+<p align="center">
+<img src="media/risam_solved_csail_90.jpg"
+    alt="riSAM correctly solves CSAIL Dataset even with very large numbers of outliers" 
+    width="70%"/>
+</p>
+
+More over riSAM is able to handle outlier measurements even with poor initialization. A situation in which prior works struggle.
+<p align="center">
+<img src="media/prior_work_comparison_large_noise.png"
+    alt="riSAM correctly solves synthetic trajectories even with large noise" 
+    width="70%"/>
+</p>
+
+# Documentation
 * `risam`: Contains the implementation of the riSAM algorithm.
-* `tests`: Contains unit tests for the various algorithms, classes, and utilities.
-* `hypo_tracking` \[OLD\]: Implementation of a iSAM2 with hypothesis tracking. Essentially MH-iSAM2 without that algorithms efficiency improvements.
-* `mmht` \[OLD\]: Max-Mixture Hypothesis tracking. Hypothesis tracking algorithm as implemented in `hypo_tracking` but adds all multi-hypothesis measurements as max-mixture factors to avoid the information loss from pruning in hypothesis tracking.
+    * `RISAM*` - Contains the top level interface and implementation of riSAM.
+    * `ExtendedISAM2*` - A Lightweight class that provides some extended functionality for iSAM2.
+    * `GraduatedKernel*` - Provides an interface and implementation for a Graduated Robust Kernel like the Scale Invariant Graduated (SIG) Kernel presented in [1].
+    * `GraduatedFactor*` - Provides implementation for a generic wrapper for gtsam factors to make the "graduated". RISAM considers any graduated factor as a potential outlier.
+    * `DoglegLineSearch*` - Implements the Dogleg Line Search algorithm presented in [1].
+    * `Utilities*` - Provides implementation of helper functions.
 
+The code itself is documented inline using doxygen style. See `RISAM.h` for primary information on the algorithms interface and usage.
 
+# Usage
 
-## Known issues / Building Notes
-* When using Kimera-RPGO w/ gtsam v4.1.1+ you may get a `std::out_of_range` in `std::map` from `gtsam::GaussianBayesTree::optimize`
-    * Similar Issues Reported with RTABMap (https://github.com/borglab/gtsam/issues/1092#issue-1126734835)
-    * [Fix](https://github.com/borglab/gtsam/pull/1158) uncluded in GTSAM pre-release [4.2a7+](https://github.com/borglab/gtsam/releases/tag/4.2a7)
-* Kimera-RPGO requires a number of gtsam compile time options to be set. See the Kimera-RPGO repo for details.
-* In older gtsam releases there was bug with the robust cost function loss in GTSAM. For details see the [issue](https://github.com/borglab/gtsam/issues/1129)
-    * [Fix](https://github.com/borglab/gtsam/pull/1161) included in GTSAM [4.2a8+](https://github.com/borglab/gtsam/releases/tag/4.2a8)
+This library is intended to be used as a library within your own Odometry or SLAM pipeline. We recommend incorporating riSAM into your project using FetchContent. This can be done by adding the following to your project's `CMakeLists.txt`:
 
-## Building Instructions (Validated as of Mar 2023)
-* Version Summary (tested and confirmed with the following dependency versions)
-    * GTSAM: Tag=4.2a8, exact hash=9902ccc0a4f62123e91f057babe3612a95c15c20
-    * KimeraRPGO: exact hash=8c5e163ba38345ff583d87403ad53bf966c0221b
-    * dcsam: exact hash=b7f62295eec201fb00ee6d1d828fa551ac1f4bd7
-    * vertigo: exact hash=60dc8f7f92e61ce48a3d2e9f1af44187f9262990
-* These should be checked out when the git submodules are initialized, but are included here for completeness
+```
+include(FetchContent)
+FetchContent_Declare(
+  risam
+  GIT_REPOSITORY git@github.com:rpl-cmu/risam-v2.git
+  GIT_TAG        main
+)
+FetchContent_MakeAvailable(risam)
+```
 
-* GTSAM 
-    * Download [GTSAM version 4.2a8](https://github.com/borglab/gtsam/releases/tag/4.2a8)
-    * Setup compile time options [required by KimeraRPGO](https://github.com/MIT-SPARK/Kimera-RPGO)
-    * Build and optionally install GTSAM (Scripts assume GTSAM python is installed in the active python environment)
-* Clone riSAM and Submodules
-    * [HTTPS]: `git clone --recurse-submodules https://github.com/rpl-cmu/risam.git`
-    * [SSH]: `git clone --recurse-submodules git@github.com:rpl-cmu/risam.git`
-* Link GTSAM
-    * If you `install` GTSAM this should be automatic
-    * If you are working with a local build of GTSAM set `GTSAM_DIR` and `GTSAM_INCLUDE_DIR` to the appropriate directories.
-* Build riSAM and prior-works
-    * `cd risam`
-    * `mkdir build`
-    * `cd build`
-    * `cmake ..`
-    * `make`
-
-## Documentation
-All directories relevant to the riSAM paper have their own readme for additional documentation I would suggest reading through those!
+After which you can reference like any other library.
