@@ -83,6 +83,9 @@ class SIGKernel : public GraduatedKernel {
 
   /** TYPES **/
  public:
+  /// @brief Shortcut for shared pointer
+  typedef boost::shared_ptr<SIGKernel> shared_ptr;
+
   /// @brief Strategies for updating Mu between GNC iterations of riSAM
   enum class MuUpdateStrategy { MCGANN_2023, SIMPLE_HUBER, KANG_2023 };
   /// @brief Strategies for update Mu_init after convergence
