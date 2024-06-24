@@ -106,7 +106,7 @@ class SIGKernel : public GraduatedKernel {
     Parameters(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat,
                MuInitIncrementStrategy mu_init_inc_strat)
         : chi2_thresh(chi2_thresh), dof(dof), mu_update_strat(mu_update_strat), mu_init_inc_strat(mu_init_inc_strat) {
-      this->shape_param = boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), 0.95);
+      this->shape_param = boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_thresh);
     }
     /// @brief Static Constructor to work around GCC Bug
     static Parameters Default() { return Parameters(); };
