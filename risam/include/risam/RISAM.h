@@ -20,13 +20,13 @@ class RISAM {
   /** @brief Struct Containing all configuration parameters for riSAM
    * See below for details on each parameters
    */
-  struct RISAMParams {
+  struct Parameters {
     /// @brief Explicit constructor to use default values
-    explicit RISAMParams() = default;
+    explicit Parameters() = default;
     /// @brief The parameters for the encapsulated iSAM2 algorithm @Note some are overriden in RISAM::RISAM()
     ISAM2Params isam2_params;
     /// @brief Optional params for custom incremental trust region methods
-    std::optional<ExtendedISAM2::ExtendedOptimizationParams> optimization_params = DoglegLineSearchParams();
+    std::optional<ExtendedISAM2::ExtendedOptimizationParams> optimization_params = DoglegLineSearch::Parameters();
 
     /// @brief Flag to increment mu_init when we converge in values for outlier factors
     // See RISAM::IncrementMuInit for details
@@ -42,7 +42,7 @@ class RISAM {
   /** FIELDS **/
  protected:
   /// @brief Configuration parameters for the riSAM algorithm
-  RISAMParams params_;
+  Parameters params_;
   /// @brief The encapsulated iSAM2 algorithm. We use ExtendedISAM2 to get some additional functionality see
   /// ExtendedISAM2 for details
   std::unique_ptr<ExtendedISAM2> solver_;
@@ -72,7 +72,7 @@ class RISAM {
    * @param params: The configuration parameters for this instance of riSAM
    *
    */
-  RISAM(const RISAMParams& params) : params_(params) {
+  RISAM(const Parameters& params) : params_(params) {
     // Override user preferences for iSAM2 params
     params_.isam2_params.relinearizeSkip = 1;             // We must have relinearization skip as 1
     params_.isam2_params.cacheLinearizedFactors = false;  // We must not use cached factors

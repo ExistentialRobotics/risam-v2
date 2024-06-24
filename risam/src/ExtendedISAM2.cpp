@@ -82,7 +82,7 @@ double ExtendedISAM2::residual(const Values& values) const {
 
 /*********************************************************************************************************************/
 double ExtendedISAM2::residual(const boost::optional<VectorValues>& delta) const {
-  Values theta = theta_; // use but do not modify the current linearization point
+  Values theta = theta_;  // use but do not modify the current linearization point
   if (delta) {
     theta = theta.retract(*delta);
   }
@@ -121,10 +121,10 @@ void ExtendedISAM2::updateDelta(bool force_full_solve) const {
 
 /*********************************************************************************************************************/
 void ExtendedISAM2::runBackSubExtended(bool force_full_solve) const {
-  if (std::holds_alternative<risam::DoglegLineSearchParams>(*extended_optimization_params_)) {
+  if (std::holds_alternative<risam::DoglegLineSearch::Parameters>(*extended_optimization_params_)) {
     // If using Dogleg, do a Dogleg step
-    const risam::DoglegLineSearchParams& linesearch_params =
-        std::get<risam::DoglegLineSearchParams>(*extended_optimization_params_);
+    const risam::DoglegLineSearch::Parameters& linesearch_params =
+        std::get<risam::DoglegLineSearch::Parameters>(*extended_optimization_params_);
     const double effectiveWildfireThreshold = force_full_solve ? 0.0 : linesearch_params.wildfire_threshold;
 
     // Compute Newton's method step
@@ -138,7 +138,7 @@ void ExtendedISAM2::runBackSubExtended(bool force_full_solve) const {
 
     // Do the DogLeg Line Search
     DoglegOptimizerImpl::IterationResult doglegResult(
-        risam::DoglegLineSearchImpl::Iterate(linesearch_params, dx_u, deltaNewton_, *this, theta_));
+        risam::DoglegLineSearch::Iterate(linesearch_params, dx_u, deltaNewton_, *this, theta_));
 
     // Update Delta and linear step
     delta_ = doglegResult.dx_d;

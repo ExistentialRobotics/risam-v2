@@ -30,7 +30,7 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
   /** TYPES **/
  public:
   /// @brief Variant type for extended optimization method parameters.
-  typedef std::variant<risam::DoglegLineSearchParams> ExtendedOptimizationParams;
+  typedef std::variant<risam::DoglegLineSearch::Parameters> ExtendedOptimizationParams;
 
   /** FIELDS **/
  private:

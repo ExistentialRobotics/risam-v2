@@ -5,34 +5,35 @@
 using namespace gtsam;
 
 namespace risam {
+/// @brief Struct to encapsulate the DoglegLineSearch Algorithm
+struct DoglegLineSearch {
+  /// @brief The type of search to perform
+  enum SearchType { OUTWARD, GOLDEN, GRID };
 
-/// @brief The type of search to perform
-enum DoglegLineSearchType { OUTWARD, GOLDEN, GRID };
+  /// @brief The Type of search sequence to use for OUTWARD search
+  enum SearchSequenceType { ARITHMETIC_FIXED, ARITHMETIC_PROP, GEOMETRIC };
 
-/// @brief The Type of search sequence to use for OUTWARD search
-enum SearchSequenceType { ARITHMETIC_FIXED, ARITHMETIC_PROP, GEOMETRIC };
+  /// @brief The type of bounds to use for OUTWARD search
+  enum SearchBoundsType { FIXED, PROP };
 
-/// @brief The type of bounds to use for OUTWARD search
-enum SearchBoundsType { FIXED, PROP };
+  /// @brief Parameters used for DoglegLineSearch
+  struct Parameters {
+    SearchType search_type{OUTWARD};         // The search type to perform
+    SearchSequenceType seq_type{GEOMETRIC};  // The search sequence type to use
+    SearchBoundsType bounds_type{FIXED};     // The bounds type to use
 
-struct DoglegLineSearchParams {
-  DoglegLineSearchType search_type{OUTWARD};  // The search type to perform
-  SearchSequenceType seq_type{GEOMETRIC};     // The search sequence type to use
-  SearchBoundsType bounds_type{FIXED};        // The bounds type to use
+    double min_delta{1.0};                  // Minimum allowed small delta
+    double max_delta{50};                   // Maximum allowed delta
+    double step_size{1.5};                  // Increase of trust region for outward steps
+    double sufficent_decrease_coeff{1e-4};  // Coefficient for sufficient decrease check
+    double num_grid_samples{100};           // Number of samples to use for grid search
+    double wildfire_threshold{1e-3};
+  };
 
-  double min_delta{1.0};                  // Minimum allowed small delta
-  double max_delta{50};                   // Maximum allowed delta
-  double step_size{1.5};                  // Increase of trust region for outward steps
-  double sufficent_decrease_coeff{1e-4};  // Coefficient for sufficient decrease check
-  double num_grid_samples{100};           // Number of samples to use for grid search
-  double wildfire_threshold{1e-3};
-};
-
-struct DoglegLineSearchImpl {
   template <class Rd>  // OUTWARD SEARCH IS THE BEST ACCORDING TO EXPERIMENTAL RESULTS
-  static DoglegOptimizerImpl::IterationResult OutwardSearch(const DoglegLineSearchParams& params,
-                                                            const VectorValues& dx_u, const VectorValues& dx_n,
-                                                            const Rd& isam2, const Values& x0) {
+  static DoglegOptimizerImpl::IterationResult OutwardSearch(const Parameters& params, const VectorValues& dx_u,
+                                                            const VectorValues& dx_n, const Rd& isam2,
+                                                            const Values& x0) {
     const double F_init_error = isam2.residual(x0);
     const double gn_step = dx_n.norm();
 
@@ -85,9 +86,9 @@ struct DoglegLineSearchImpl {
   }
 
   template <class Rd>
-  static DoglegOptimizerImpl::IterationResult GoldenSearch(const DoglegLineSearchParams& params,
-                                                           const VectorValues& dx_u, const VectorValues& dx_n,
-                                                           const Rd& isam2, const Values& x0) {
+  static DoglegOptimizerImpl::IterationResult GoldenSearch(const Parameters& params, const VectorValues& dx_u,
+                                                           const VectorValues& dx_n, const Rd& isam2,
+                                                           const Values& x0) {
     double a = params.min_delta;
     double b = std::min(params.max_delta, dx_n.norm());
     const double gr = (std::sqrt(5) + 1 / 2);
@@ -115,7 +116,7 @@ struct DoglegLineSearchImpl {
   }
 
   template <class Rd>
-  static DoglegOptimizerImpl::IterationResult GridSearch(const DoglegLineSearchParams& params, const VectorValues& dx_u,
+  static DoglegOptimizerImpl::IterationResult GridSearch(const Parameters& params, const VectorValues& dx_u,
                                                          const VectorValues& dx_n, const Rd& isam2, const Values& x0) {
     const double gn_step = dx_n.norm();
     const double max_step = std::min(params.max_delta, gn_step);
@@ -149,14 +150,14 @@ struct DoglegLineSearchImpl {
    * @param x0: The current estimate of values
    */
   template <class Rd>
-  static DoglegOptimizerImpl::IterationResult Iterate(const DoglegLineSearchParams& params, const VectorValues& dx_u,
+  static DoglegOptimizerImpl::IterationResult Iterate(const Parameters& params, const VectorValues& dx_u,
                                                       const VectorValues& dx_n, const Rd& isam2, const Values& x0) {
     switch (params.search_type) {
-      case DoglegLineSearchType::OUTWARD:
+      case SearchType::OUTWARD:
         return OutwardSearch(params, dx_u, dx_n, isam2, x0);
-      case DoglegLineSearchType::GOLDEN:
+      case SearchType::GOLDEN:
         return GoldenSearch(params, dx_u, dx_n, isam2, x0);
-      case DoglegLineSearchType::GRID:
+      case SearchType::GRID:
         return GridSearch(params, dx_u, dx_n, isam2, x0);
       default:
         throw std::runtime_error("Provided DoglegSearchType not implemented");
