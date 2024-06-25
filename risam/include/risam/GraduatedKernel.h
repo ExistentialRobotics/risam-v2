@@ -93,15 +93,15 @@ class SIGKernel : public GraduatedKernel {
 
   struct Parameters {
     /// @brief The Chi^2 thresh used to compute the shape parameter
-    const double chi2_thresh{0.95};
+    double chi2_thresh{0.95};
     /// @brief The Degrees of freedom for the Chi^2 distribution
-    const size_t dof{3};
+    size_t dof{3};
     /// @brief The shape parameter of the GM kernel
     double shape_param{7.814727903251179};  // For 0.95 thresh and 3 dof
     /// @brief The update strategy to use for mu updates
-    const MuUpdateStrategy mu_update_strat{MuUpdateStrategy::MCGANN_2023};
+    MuUpdateStrategy mu_update_strat{MuUpdateStrategy::MCGANN_2023};
     /// @brief The update strategy to use for mu_init increments
-    const MuInitIncrementStrategy mu_init_inc_strat{MuInitIncrementStrategy::MCGANN_2023};
+    MuInitIncrementStrategy mu_init_inc_strat{MuInitIncrementStrategy::MCGANN_2023};
 
     /// @brief Default Constructor
     explicit Parameters() = default;
