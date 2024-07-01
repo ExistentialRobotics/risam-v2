@@ -39,6 +39,16 @@ double SIGKernel::updateMu(const double &mu, const double &residual) const {
       // If r < c/sqrt(3) then the result will be > 1.0 so skip newtons and return 1.0
       return 1.0;
     }
+  } else if (params_.mu_update_strat == MuUpdateStrategy::THIRDS) {  // [0.0, 0.33, 0.66, 1.0]
+    return std::min(1.0, mu + (1.0 / 3.0));
+  } else if (params_.mu_update_strat == MuUpdateStrategy::FOURTHS) {  // [0.0, 0.25, 0.5, 0.75, 1.0]
+    return std::min(1.0, mu + 0.25);
+  } else if (params_.mu_update_strat == MuUpdateStrategy::ASYM_FOURTHS) {  // [0.0, 0.5, 0.75, 1.0]
+    if (mu == 0.0) return 0.5;                                             // Skip 0.25
+    return std::min(1.0, mu + 0.25);
+  } else if (params_.mu_update_strat == MuUpdateStrategy::NONCONVEX) {  // [0.0, 0.7, 0.9, 1.0]
+    if (mu == 0.0) return 0.7;
+    return std::min(1.0, mu + 0.2);
   } else {
     throw std::runtime_error("updateMu: requested MuUpdateStrategy is not implemented.");
   }
@@ -55,6 +65,9 @@ double SIGKernel::incrementMuInit(const double &mu) const {
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_4) {
     // Simple Update with 4 steps from init to final
     return std::min(1.0, mu + (1.0 / 4.0));
+  } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_5) {
+    // Simple Update with 5 steps from init to final
+    return std::min(1.0, mu + (1.0 / 5.0));
   } else {
     throw std::runtime_error("incrementMuInit: requested MuInitIncrementStrategy is not implemented.");
   }

@@ -87,9 +87,9 @@ class SIGKernel : public GraduatedKernel {
   typedef boost::shared_ptr<SIGKernel> shared_ptr;
 
   /// @brief Strategies for updating Mu between GNC iterations of riSAM
-  enum class MuUpdateStrategy { MCGANN_2023, SIMPLE_HUBER, KANG_2023 };
+  enum class MuUpdateStrategy { MCGANN_2023, SIMPLE_HUBER, KANG_2023, THIRDS, FOURTHS, ASYM_FOURTHS, NONCONVEX };
   /// @brief Strategies for update Mu_init after convergence
-  enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4 };
+  enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4, EQUAL_5 };
 
   struct Parameters {
     /// @brief The Chi^2 thresh used to compute the shape parameter
