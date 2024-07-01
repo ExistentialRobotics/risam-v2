@@ -37,6 +37,8 @@ class RISAM {
     double outlier_mu_chisq_lower_bound{0.25};
     /// @brief Average variable delta.norm() threshold used to identify variable convergence
     double outlier_mu_avg_var_convergence_thresh{0.01};
+    /// @brief The number of extra iterations to perform after mu convergence
+    size_t number_extra_iters{1};
   };
 
   /** FIELDS **/

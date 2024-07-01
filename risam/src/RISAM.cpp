@@ -99,10 +99,11 @@ ISAM2Result RISAM::updateRobust(const NonlinearFactorGraph& new_factors, const V
     remaining_convex_factors = new_remaining_convex_factors;
   }
 
-  // TODO (dan) parameterize and explore affect
-  // Run one extra to match old implementation
-  solver_->update(NonlinearFactorGraph(), Values(), ISAM2UpdateParams());
-  solver_->runBackSubstitution();
+  for (size_t i = 0; i < params_.number_extra_iters; i++) {
+    // Orig RISAM preformed 1 extra iteration
+    solver_->update(NonlinearFactorGraph(), Values(), ISAM2UpdateParams());
+    solver_->runBackSubstitution();
+  }
 
   return result;
 }
