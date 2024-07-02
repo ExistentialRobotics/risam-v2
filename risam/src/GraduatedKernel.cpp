@@ -31,9 +31,8 @@ double SIGKernel::updateMu(const double &mu, const double &residual) const {
   } else if (params_.mu_update_strat == MuUpdateStrategy::KANG_2023) {
     // 3 Step process [0, mu*, 1] where mu* is the inflection point for the current residual
     if (mu == 0.0 && residual > params_.shape_param / std::sqrt(3)) {
-      return newtonsMethod([residual, this](double new_mu) { return secondDerivative(residual, new_mu); },
-                           [residual, this](double new_mu) { return ddmu_secondDerivative(residual, new_mu); }, 0.5,
-                           1e-2);
+      return bisectionMuSearch([residual, this](double new_mu) { return secondDerivative(residual, new_mu); }, 0.5, 1.0,
+                               1e-9);
     } else {
       // If mu != 0.0 then we have already run the mu* update, so return 1.0
       // If r < c/sqrt(3) then the result will be > 1.0 so skip newtons and return 1.0
@@ -104,25 +103,6 @@ double SIGKernel::secondDerivative(const double &r, const double &mu) const {
                      (c4 * (mu + 2) * (2 * mu - 1) * std::pow(r, 2 * mu)) +  // term 1
                      (c2 * (mu - 1) * (2 * mu - 1) * std::pow(r, 4 * mu));   // term 2
   double denominator = std::pow(c2 + std::pow(r, 2 * mu), 3);
-
-  return numerator / denominator;
-}
-
-/*********************************************************************************************************************/
-double SIGKernel::ddmu_secondDerivative(const double &r, const double &mu) const {
-  // Setup helpful values
-  double c2 = params_.shape_param * params_.shape_param;
-  double c4 = c2 * c2;
-  double c6 = c4 * c2;
-  double r2mu = std::pow(r, 2 * mu);
-  double r4mu = std::pow(r2mu, 2);
-  double r6mu = std::pow(r4mu, 2);
-  double mu2 = std::pow(mu, 2);
-
-  double numerator = -(c6 * r2mu * (2 * (mu + 1) * (2 * mu + 1) * std::log(r) + 4 * mu + 3)  // term 1
-                       - 2 * c4 * r4mu * ((8 * mu2 - 2) * std::log(r) - 3)                   // term 2
-                       + c2 * r6mu * ((4 * mu2 - 6 * mu + 2) * std::log(r) - 4 * mu + 3));   // term 3
-  double denominator = std::pow(c2 + r2mu, 4);
 
   return numerator / denominator;
 }

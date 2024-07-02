@@ -7,13 +7,29 @@
 #include <functional>
 
 namespace risam {
-// TODO (dan) Test this and compare to binary search
-double newtonsMethod(std::function<double(double)> f, std::function<double(double)> f_prime, double x,
-                     double tol = 1e-4) {
-  while (std::abs(f(x)) > tol) {
-    x = x - (f(x) / f_prime(x));
+inline double bisectionMuSearch(std::function<double(double)> f, double a, double b, double tol = 1e-9) {
+  double fa = f(a);
+  double fb = f(b);
+
+  // Guard Code
+  if (fa < tol) return a;  // Special case for SIGKernel Mu
+
+  // Bisection Search
+  double c;
+  while ((b - a) / 2.0 > tol) {
+    c = (a + b) / 2.0;
+    double fc = f(c);
+    if (std::abs(fc) < tol) { // Convergence Check
+      break;
+    } else if (fc * fa < 0) {  // Split Left
+      b = c;
+      fb = fc;
+    } else {  // Split Right
+      a = c;
+      fa = fc;
+    }
   }
-  return x;
+  return c;
 }
 
 }  // namespace risam

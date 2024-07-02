@@ -145,8 +145,5 @@ class SIGKernel : public GraduatedKernel {
  protected:
   /// @brief Second derivative of the SIG Kernel wrt r
   double secondDerivative(const double &r, const double &mu) const;
-
-  /// @brief Derivative wrt mu of the secondDerivative used for newtons method
-  double ddmu_secondDerivative(const double &r, const double &mu) const;
 };
 }  // namespace risam
