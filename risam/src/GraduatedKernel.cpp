@@ -30,12 +30,14 @@ double SIGKernel::updateMu(const double &mu, const double &residual) const {
     return std::min(1.0, mu + 0.5);
   } else if (params_.mu_update_strat == MuUpdateStrategy::KANG_2023) {
     // 3 Step process [0, mu*, 1] where mu* is the inflection point for the current residual
-    if (mu == 0.0 && residual > params_.shape_param / std::sqrt(3)) {
+    double upper_bound = boost::math::quantile(boost::math::chi_squared_distribution<double>(params_.dof), 0.9);
+    if (mu == 0.0 && residual > params_.shape_param / std::sqrt(3) && residual < upper_bound) {
       return bisectionMuSearch([residual, this](double new_mu) { return secondDerivative(residual, new_mu); }, 0.5, 1.0,
                                1e-9);
     } else {
       // If mu != 0.0 then we have already run the mu* update, so return 1.0
       // If r < c/sqrt(3) then the result will be > 1.0 so skip newtons and return 1.0
+      // If r > X(0.9) after the convex iter then this measurement is most definitely an outlier so go to 1.0
       return 1.0;
     }
   } else if (params_.mu_update_strat == MuUpdateStrategy::THIRDS) {  // [0.0, 0.33, 0.66, 1.0]
