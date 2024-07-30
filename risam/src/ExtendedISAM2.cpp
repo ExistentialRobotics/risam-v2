@@ -54,6 +54,10 @@ std::pair<KeySet, bool> ExtendedISAM2::preComputeUpdateInfo(const NonlinearFacto
   // Get the top of the bayes tree affected by all the involved keys
   KeySet affectedKeys = traverseTop(KeyVector(result.markedKeys.begin(), result.markedKeys.end()));
 
+  // Add the new keys to get the entire set of keys affected by the update
+  KeySet newKeys = newFactors.keys();
+  affectedKeys.insert(newKeys.begin(), newKeys.end());
+
   // Return the affected keys and wether or not this will be a batch update
   return std::make_pair(affectedKeys, affectedKeys.size() >= theta_.size() * 0.65);
 }

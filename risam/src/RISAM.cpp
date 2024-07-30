@@ -194,26 +194,29 @@ void RISAM::incrementMuInits() {
 /*********************************************************************************************************************/
 std::set<FactorIndex> RISAM::convexifyInvolvedFactors(const NonlinearFactorGraph& new_factors, const Values& new_theta,
                                                       const ISAM2UpdateParams& update_params) {
-  // Gather all involved keys
+  // Gather all involved keys - Involved keys are directly induced by the new factors
   KeySet new_factor_keys = new_factors.keys();
   KeySet involved_keys = solver_->traverseTop(new_factors.keyVector());
   involved_keys.insert(new_factor_keys.begin(), new_factor_keys.end());
 
+  // Gather all affected keys - Super set of involved keys including keys modified by user params
+  auto [affected_keys, is_batch_update] = solver_->preComputeUpdateInfo(new_factors, new_theta, update_params);
+
   // Convexify update-involved factors
   std::set<FactorIndex> convex_factors;
-  auto [affected_keys, is_batch_update] = solver_->preComputeUpdateInfo(new_factors, new_theta, update_params);
-  for (Key involved_key : affected_keys) {
-    for (FactorIndex fidx : variable_index_[involved_key]) {
+  for (Key affected_key : affected_keys) {
+    for (FactorIndex fidx : variable_index_[affected_key]) {
       auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
       if (grad_factor) {
-        bool inside = true;
-        bool update_involved = false;
+        bool inside = true;            // indicates that all variables touched by this factor are in the affected set
+        bool update_involved = false;  // indicates a factor touches at least one variable in the involved set
         for (Key factor_key : factors_.at(fidx)->keys()) {
           inside = inside && affected_keys.count(factor_key);
           update_involved = update_involved || involved_keys.count(factor_key);
         }
 
-        // If the factor is marked as inside, we need to convexify
+        // If the factor is update involved and marked as inside, we need to convexify
+        // Note: everything is inside on a batch update
         if ((inside || is_batch_update) && update_involved) {
           convex_factors.insert(fidx);
           factors_to_check_status_.insert(fidx);
