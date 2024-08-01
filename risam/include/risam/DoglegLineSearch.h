@@ -2,7 +2,6 @@
 #include <gtsam/nonlinear/DoglegOptimizerImpl.h>
 
 #pragma once
-using namespace gtsam;
 
 namespace risam {
 /// @brief Struct to encapsulate the DoglegLineSearch Algorithm
@@ -31,9 +30,10 @@ struct DoglegLineSearch {
   };
 
   template <class Rd>  // OUTWARD SEARCH IS THE BEST ACCORDING TO EXPERIMENTAL RESULTS
-  static DoglegOptimizerImpl::IterationResult OutwardSearch(const Parameters& params, const VectorValues& dx_u,
-                                                            const VectorValues& dx_n, const Rd& isam2,
-                                                            const Values& x0) {
+  static gtsam::DoglegOptimizerImpl::IterationResult OutwardSearch(const Parameters& params,
+                                                                   const gtsam::VectorValues& dx_u,
+                                                                   const gtsam::VectorValues& dx_n, const Rd& isam2,
+                                                                   const gtsam::Values& x0) {
     const double F_init_error = isam2.residual(x0);
     const double gn_step = dx_n.norm();
 
@@ -48,8 +48,8 @@ struct DoglegLineSearch {
       step = params.min_delta * gn_step;
     }
 
-    DoglegOptimizerImpl::IterationResult result;
-    result.dx_d = DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+    gtsam::DoglegOptimizerImpl::IterationResult result;
+    result.dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
     result.f_error = isam2.residual(x0.retract(result.dx_d));
     result.delta = step;
 
@@ -68,8 +68,8 @@ struct DoglegLineSearch {
         step += params.step_size * gn_step;
       }
 
-      VectorValues dx_d = DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
-      Values x_d(x0.retract(dx_d));
+      gtsam::VectorValues dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+      gtsam::Values x_d(x0.retract(dx_d));
       double new_F_error = isam2.residual(x_d);
       bool update_increased_error = new_F_error > result.f_error;
       bool step_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficent_decrease_coeff * step);
@@ -86,9 +86,10 @@ struct DoglegLineSearch {
   }
 
   template <class Rd>
-  static DoglegOptimizerImpl::IterationResult GoldenSearch(const Parameters& params, const VectorValues& dx_u,
-                                                           const VectorValues& dx_n, const Rd& isam2,
-                                                           const Values& x0) {
+  static gtsam::DoglegOptimizerImpl::IterationResult GoldenSearch(const Parameters& params,
+                                                                  const gtsam::VectorValues& dx_u,
+                                                                  const gtsam::VectorValues& dx_n, const Rd& isam2,
+                                                                  const gtsam::Values& x0) {
     double a = params.min_delta;
     double b = std::min(params.max_delta, dx_n.norm());
     const double gr = (std::sqrt(5) + 1 / 2);
@@ -96,8 +97,8 @@ struct DoglegLineSearch {
     double d = a + (b - a) / gr;
 
     while (std::abs(b - a) > 0.1) {
-      double f_error_c = isam2.residual(DoglegOptimizerImpl::ComputeDoglegPoint(c, dx_u, dx_n, false));
-      double f_error_d = isam2.residual(DoglegOptimizerImpl::ComputeDoglegPoint(d, dx_u, dx_n, false));
+      double f_error_c = isam2.residual(gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(c, dx_u, dx_n, false));
+      double f_error_d = isam2.residual(gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(d, dx_u, dx_n, false));
       if (f_error_c < f_error_d) {
         b = d;
       } else {
@@ -108,28 +109,30 @@ struct DoglegLineSearch {
       d = a + (b - a) / gr;
     }
     double best_delta = (a + b) / 2.0;
-    DoglegOptimizerImpl::IterationResult result;
-    result.dx_d = DoglegOptimizerImpl::ComputeDoglegPoint(best_delta, dx_u, dx_n, false);
+    gtsam::DoglegOptimizerImpl::IterationResult result;
+    result.dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(best_delta, dx_u, dx_n, false);
     result.f_error = isam2.residual(x0.retract(result.dx_d));
     result.delta = best_delta;
     return result;
   }
 
   template <class Rd>
-  static DoglegOptimizerImpl::IterationResult GridSearch(const Parameters& params, const VectorValues& dx_u,
-                                                         const VectorValues& dx_n, const Rd& isam2, const Values& x0) {
+  static gtsam::DoglegOptimizerImpl::IterationResult GridSearch(const Parameters& params,
+                                                                const gtsam::VectorValues& dx_u,
+                                                                const gtsam::VectorValues& dx_n, const Rd& isam2,
+                                                                const gtsam::Values& x0) {
     const double gn_step = dx_n.norm();
     const double max_step = std::min(params.max_delta, gn_step);
     double step = std::min(params.min_delta, gn_step);
     const double step_increment = ((max_step - step) / params.num_grid_samples) + 1e-6;
 
-    DoglegOptimizerImpl::IterationResult result;
-    result.dx_d = DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+    gtsam::DoglegOptimizerImpl::IterationResult result;
+    result.dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
     result.f_error = isam2.residual(x0.retract(result.dx_d));
     result.delta = step;
 
     while (step <= max_step) {
-      VectorValues dx_d = DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+      gtsam::VectorValues dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
       double error = isam2.residual(x0.retract(dx_d));
       if (error < result.f_error) {
         result.dx_d = dx_d;
@@ -150,8 +153,9 @@ struct DoglegLineSearch {
    * @param x0: The current estimate of values
    */
   template <class Rd>
-  static DoglegOptimizerImpl::IterationResult Iterate(const Parameters& params, const VectorValues& dx_u,
-                                                      const VectorValues& dx_n, const Rd& isam2, const Values& x0) {
+  static gtsam::DoglegOptimizerImpl::IterationResult Iterate(const Parameters& params, const gtsam::VectorValues& dx_u,
+                                                             const gtsam::VectorValues& dx_n, const Rd& isam2,
+                                                             const gtsam::Values& x0) {
     switch (params.search_type) {
       case SearchType::OUTWARD:
         return OutwardSearch(params, dx_u, dx_n, isam2, x0);

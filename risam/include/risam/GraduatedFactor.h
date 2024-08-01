@@ -101,7 +101,7 @@ class GenericGraduatedFactor : public FACTOR_TYPE, public GraduatedFactor {
 
     // Extract the non-dense linear system
     auto keys = whitened_linear_system->keys();
-    std::vector<Matrix> Ablocks;
+    std::vector<gtsam::Matrix> Ablocks;
     size_t idx_start = 0;
     for (const auto& key : keys) {
       size_t d = current_estimate.at(key).dim();
@@ -114,7 +114,7 @@ class GenericGraduatedFactor : public FACTOR_TYPE, public GraduatedFactor {
     kernel_->weightSystem(Ablocks, b, r, *mu_);
 
     // Construct a jacobian factor from the weighted system
-    FastMap<Key, Matrix> Ablock_map;
+    gtsam::FastMap<gtsam::Key, gtsam::Matrix> Ablock_map;
     for (int i = 0; i < Ablocks.size(); i++) {
       Ablock_map[keys[i]] = Ablocks[i];
     }

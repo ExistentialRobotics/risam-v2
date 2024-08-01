@@ -12,7 +12,6 @@
 #include <boost/math/distributions/chi_squared.hpp>
 #include <iostream>
 
-using namespace gtsam;
 namespace risam {
 class GraduatedKernel {
   /** TYPES **/
@@ -53,9 +52,9 @@ class GraduatedKernel {
    * @param A: Whitened linear system from a factor (\Sigma^{-0.5} H_i)
    * @param b: Whitened linear system error from a factor (0.5 * \Sigma^(-0.5) ||h_i(x_i) - z_i||^2 = 0.5 * r_i^2)
    */
-  void weightSystem(std::vector<Matrix> &A, Vector &b, const double &residual, const double &mu) const {
+  void weightSystem(std::vector<gtsam::Matrix> &A, gtsam::Vector &b, const double &residual, const double &mu) const {
     double sqrt_weight = sqrt(weight(residual, mu));
-    for (Matrix &Aj : A) {
+    for (gtsam::Matrix &Aj : A) {
       Aj *= sqrt_weight;
     }
     b *= sqrt_weight;

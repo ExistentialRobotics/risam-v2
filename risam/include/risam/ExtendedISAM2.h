@@ -24,8 +24,6 @@
 #include <optional>
 #include <variant>
 
-using namespace gtsam;
-
 class ExtendedISAM2 : public gtsam::ISAM2 {
   /** TYPES **/
  public:
@@ -43,9 +41,9 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
    * @param extended_optimization_params: Parameters for the extended optimization methods. If provided we ignore the
    * optimization params in ISAM2Params. If nullopt we use the the ISAM2Params::optimizationParams.
    */
-  ExtendedISAM2(const ISAM2Params& params = ISAM2Params(),
+  ExtendedISAM2(const gtsam::ISAM2Params& params = gtsam::ISAM2Params(),
                 const std::optional<ExtendedOptimizationParams>& extended_optimization_params = std::nullopt)
-      : ISAM2(params), extended_optimization_params_(extended_optimization_params) {}
+      : gtsam::ISAM2(params), extended_optimization_params_(extended_optimization_params) {}
 
   /** @brief Accumulates the keys from the underlying bayes tree that are affected by an update directly involving
    * params keys.
@@ -55,7 +53,7 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
    * Traverse a bayes tree starting at cliques that include any key in param keys in their frontal set, and along all
    * paths to the root. This traversal accumulates all keys in the frontal set of touched cliques.
    */
-  KeySet traverseTop(const KeyVector& keys) const;
+  gtsam::KeySet traverseTop(const gtsam::KeyVector& keys) const;
 
   /** @brief PreComputes information about an update that will be determined by iSAM2.
    * Specifically, computes the set of all affected keys and whether or not we meet the threshold to preform a batch
@@ -65,8 +63,9 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
    * @param See ISAM2::update for details on parameters as these match exactly.
    * @returns The set of all affected keys, and a flag indicating if this will be a batch update
    */
-  std::pair<KeySet, bool> preComputeUpdateInfo(const NonlinearFactorGraph& newFactors, const Values& newTheta,
-                                               const ISAM2UpdateParams& updateParams) const;
+  std::pair<gtsam::KeySet, bool> preComputeUpdateInfo(const gtsam::NonlinearFactorGraph& newFactors,
+                                                      const gtsam::Values& newTheta,
+                                                      const gtsam::ISAM2UpdateParams& updateParams) const;
 
   /** @brief Computes the residual of the non-linear system
    * In GTSAM `error` is defined as $0.5 ||h(x) - z||_\Sigma^2$.
@@ -74,12 +73,12 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
    * robust factors which is used by the Dog-Leg Line Search algorithm.
    * @param values: The values at which to evaluate the non-linear residual.
    */
-  double residual(const Values& values) const;
+  double residual(const gtsam::Values& values) const;
 
   /** @brief Computes the residual of the non-linear system
    * @param delta: The delta relative to the current linearization point at which to evaluate the residual
    */
-  double residual(const boost::optional<VectorValues>& delta = boost::none) const;
+  double residual(const boost::optional<gtsam::VectorValues>& delta = boost::none) const;
 
   /** @brief Runs partial back substitution for the current system.
    * This function replaces the behavior of iSAM2::updateDelta but gives the user control over when it is called.
@@ -102,7 +101,7 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
   void runBackSubExtended(bool force_full_solve = false) const;
 
   /// @brief Traversal helper for a path from a clique to the root used by traverseTop
-  void traversePath(KeySet& traversedKeys, ISAM2::sharedClique clique) const;
+  void traversePath(gtsam::KeySet& traversedKeys, gtsam::ISAM2::sharedClique clique) const;
   /// @brief Traversal helper for clique used by traverseTop
-  void traverseClique(KeySet& traversedKeys, ISAM2::sharedClique clique) const;
+  void traverseClique(gtsam::KeySet& traversedKeys, gtsam::ISAM2::sharedClique clique) const;
 };

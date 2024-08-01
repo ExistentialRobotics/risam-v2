@@ -11,7 +11,6 @@
 #include "risam/DoglegLineSearch.h"
 #include "risam/ExtendedISAM2.h"
 
-using namespace gtsam;
 namespace risam {
 
 class RISAM {
@@ -24,7 +23,7 @@ class RISAM {
     /// @brief Explicit constructor to use default values
     explicit Parameters() = default;
     /// @brief The parameters for the encapsulated iSAM2 algorithm @Note some are overriden in RISAM::RISAM()
-    ISAM2Params isam2_params;
+    gtsam::ISAM2Params isam2_params;
     /// @brief Optional params for custom incremental trust region methods
     std::optional<ExtendedISAM2::ExtendedOptimizationParams> optimization_params = DoglegLineSearch::Parameters();
 
@@ -50,22 +49,22 @@ class RISAM {
   std::unique_ptr<ExtendedISAM2> solver_;
   /// @brief The current control parameter values for all factors. If factor i is a GraduatedFactor mu_[i] is a
   /// reference to that factors internal state. If factor i is not Graduated mu_[i] is a pointer to a value of Zero
-  FastVector<std::shared_ptr<double>> mu_;
+  gtsam::FastVector<std::shared_ptr<double>> mu_;
   /// @brief The current initial control parameter values for all factors. If factor i is not Graduated mu_[i] is a
   /// pointer to a value of Zero
-  FastVector<std::shared_ptr<double>> mu_inits_;
+  gtsam::FastVector<std::shared_ptr<double>> mu_inits_;
   /// @brief The set of GraduatedFactors that have been convexified since the last mu_init_ increment
   /// These are the factors that we can increment mu's for the next time variables converge.
-  FastSet<size_t> factors_to_check_status_;
+  gtsam::FastSet<size_t> factors_to_check_status_;
 
   /**
    * RISAM maintains its own variable index and factors. These match exactly that of the underlying iSAM2 solver, but
    * lead it since we update RISAM housekeeping before updating the underlying solver.
    */
   /// @brief VariableIndex for the underlying system matches that of solver_ after every update
-  VariableIndex variable_index_;
+  gtsam::VariableIndex variable_index_;
   /// @brief The Factors for the underlying system matches that of solver_ after every update
-  NonlinearFactorGraph factors_;
+  gtsam::NonlinearFactorGraph factors_;
 
   /** INTERFACE **/
  public:
@@ -92,22 +91,23 @@ class RISAM {
   }
 
   /// @brief Update Interface. See ISAM2 docs for details as parameters match exactly
-  ISAM2Result update(const NonlinearFactorGraph& new_factors = NonlinearFactorGraph(),
-                     const Values& new_theta = Values(), const FactorIndices& remove_factor_indices = FactorIndices(),
-                     const boost::optional<FastMap<Key, int>>& constrained_keys = boost::none,
-                     const boost::optional<FastList<Key>>& no_relin_keys = boost::none,
-                     const boost::optional<FastList<Key>>& extra_reelim_keys = boost::none,
-                     bool force_relinearize = false);
+  gtsam::ISAM2Result update(const gtsam::NonlinearFactorGraph& new_factors = gtsam::NonlinearFactorGraph(),
+                            const gtsam::Values& new_theta = gtsam::Values(),
+                            const gtsam::FactorIndices& remove_factor_indices = gtsam::FactorIndices(),
+                            const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = boost::none,
+                            const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = boost::none,
+                            const boost::optional<gtsam::FastList<gtsam:: Key>>& extra_reelim_keys = boost::none,
+                            bool force_relinearize = false);
 
   /// @brief Update Interface. See ISAM2 docs for details as parameters match exactly
-  ISAM2Result update(const NonlinearFactorGraph& new_factors, const Values& new_theta,
-                     const ISAM2UpdateParams& update_params);
+  gtsam::ISAM2Result update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                     const gtsam::ISAM2UpdateParams& update_params);
 
   /// @brief Returns the current estimate from the solver
-  Values calculateEstimate();
+  gtsam::Values calculateEstimate();
 
   /// @brief Returns the underlying factors of the system
-  NonlinearFactorGraph getFactorsUnsafe() { return factors_; }
+  gtsam::NonlinearFactorGraph getFactorsUnsafe() { return factors_; }
 
   /** HELPERS **/
  protected:
@@ -116,8 +116,8 @@ class RISAM {
    * inlier/outlier measurements)
    * @see ISAM2::update for details on params
    */
-  ISAM2Result updateRobust(const NonlinearFactorGraph& new_factors, const Values& new_theta,
-                           const ISAM2UpdateParams& update_params);
+  gtsam::ISAM2Result updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                                  const gtsam::ISAM2UpdateParams& update_params);
 
   /** @brief Update housekeeping information for riSAM this involved:
    * 1. Determining the indicies that each factor in new_factors will be inserted into
@@ -127,13 +127,14 @@ class RISAM {
    * @param new_factors: The new factors for the current update
    * @param update_params: The update parameters for the current update
    */
-  void updateHouseKeeping(const NonlinearFactorGraph& new_factors, const ISAM2UpdateParams& update_params);
+  void updateHouseKeeping(const gtsam::NonlinearFactorGraph& new_factors,
+                          const gtsam::ISAM2UpdateParams& update_params);
 
   /** @brief Extend or update mu and mu_init for new factors
    * @param new_factors: The new factors for which to extend the containers
    * @param new_factor_indicies: the indicies assigned to each new_factor
    */
-  void augmentMu(const NonlinearFactorGraph& new_factors, const FactorIndices& new_factor_indices);
+  void augmentMu(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::FactorIndices& new_factor_indices);
 
   /** @brief Increments mu_inits_ for any factor recently convexified.
    * Used to mitigate the long-term affect of measurements that we are confident are outliers
@@ -146,8 +147,9 @@ class RISAM {
    * See RISAM::update for parameter details
    * @returns The indicies of all factors convexified in the update defined by the given parameters.
    */
-  std::set<FactorIndex> convexifyInvolvedFactors(const NonlinearFactorGraph& new_factors, const Values& new_theta,
-                                                 const ISAM2UpdateParams& update_params);
+  std::set<gtsam::FactorIndex> convexifyInvolvedFactors(const gtsam::NonlinearFactorGraph& new_factors,
+                                                        const gtsam::Values& new_theta,
+                                                        const gtsam::ISAM2UpdateParams& update_params);
 };
 
 }  // namespace risam
