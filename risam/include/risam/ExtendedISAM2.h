@@ -89,11 +89,6 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
 
   /** HELPERS **/
  protected:
-  /** @brief Overrides iSAM2 updateDelta functionality and replaces with nullopt.
-   * This is to avoid iSAM2's internal back substitution logic and give the user control via runBackSubstitution
-   */
-  void updateDelta(bool forceFullSolve = false) const override;
-
   /** @brief Internal helper to run the extended optimization methods (Dog-leg Line Search and D-iSAM2).
    * Called only by runBackSubstitution.
    * @param force_full_solve: If true updates all variables in the system

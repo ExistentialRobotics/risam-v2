@@ -62,6 +62,11 @@ std::pair<gtsam::KeySet, bool> ExtendedISAM2::preComputeUpdateInfo(const gtsam::
 
 /*********************************************************************************************************************/
 void ExtendedISAM2::runBackSubstitution(bool force_full_solve) const {
+  /**
+   * We require that a user (in this case the riSAM implementation) MUST explicitly call runBackSubstitution once after
+   * each call to update.
+   */
+
   // If not configured with extended options use the optimizers included in gtsam's and configured in the iSAM2 params
   if (!extended_optimization_params_.has_value()) {
     gtsam::ISAM2::updateDelta(force_full_solve);
@@ -89,26 +94,6 @@ double ExtendedISAM2::residual(const boost::optional<gtsam::VectorValues>& delta
     theta = theta.retract(*delta);
   }
   return residual(theta);
-}
-
-/**
- *  #######  ##     ## ######## ########  ########  #### ########  ########  ######
- * ##     ## ##     ## ##       ##     ## ##     ##  ##  ##     ## ##       ##    ##
- * ##     ## ##     ## ##       ##     ## ##     ##  ##  ##     ## ##       ##
- * ##     ## ##     ## ######   ########  ########   ##  ##     ## ######    ######
- * ##     ##  ##   ##  ##       ##   ##   ##   ##    ##  ##     ## ##             ##
- * ##     ##   ## ##   ##       ##    ##  ##    ##   ##  ##     ## ##       ##    ##
- *  #######     ###    ######## ##     ## ##     ## #### ########  ########  ######
- */
-
-/*********************************************************************************************************************/
-void ExtendedISAM2::updateDelta(bool force_full_solve) const {
-  // Null Opt
-  /** For riSAM we require that we run back-substitution ONCE explicitly after each call to update.
-   * To ensure this works properly we un-wire the updateDelta machinery that iSAM2 uses which can sometimes call
-   * updateDelta multiple times per update. Instead we require that a user (in this case the riSAM implementation) MUST
-   * explicitly call runBackSubstitution once after each call to update.
-   */
 }
 
 /**
