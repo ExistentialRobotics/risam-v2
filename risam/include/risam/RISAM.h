@@ -96,18 +96,27 @@ class RISAM {
                             const gtsam::FactorIndices& remove_factor_indices = gtsam::FactorIndices(),
                             const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = boost::none,
                             const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = boost::none,
-                            const boost::optional<gtsam::FastList<gtsam:: Key>>& extra_reelim_keys = boost::none,
+                            const boost::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys = boost::none,
                             bool force_relinearize = false);
 
   /// @brief Update Interface. See ISAM2 docs for details as parameters match exactly
   gtsam::ISAM2Result update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                     const gtsam::ISAM2UpdateParams& update_params);
+                            const gtsam::ISAM2UpdateParams& update_params);
 
   /// @brief Returns the current estimate from the solver
   gtsam::Values calculateEstimate();
 
   /// @brief Returns the underlying factors of the system
   gtsam::NonlinearFactorGraph getFactorsUnsafe() { return factors_; }
+
+  /** @brief Permits manual modification of the solver's linearization point.
+   * This function can be used for forcefully set the linearization point used by the solver to a specific value.
+   * The variable that is modified should be marked for re-elimination during the next update to see effects.
+   * WARN: This function can have strange effects and should only be used by developers who know what they are doing.
+   * @param key: The variable for which to modify the linearization point
+   * @param value: The new linearization point
+   */
+  void forceSetLinearization(const gtsam::Key& key, const gtsam::Value& value);
 
   /** HELPERS **/
  protected:
