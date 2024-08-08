@@ -118,6 +118,14 @@ class RISAM {
    */
   void forceSetLinearization(const gtsam::Key& key, const gtsam::Value& value);
 
+  /** @brief Returns the set of measurements (identified by their factor index) that have been deems outliers.
+   * RISAM identifies outliers by any measurement who's residual exceeds the kernel shape parameter of the graduated
+   * factor.
+   * WARN: Potentially slow since we iterate over all factors
+   * @returns The set of factors that are considered outliers by the RISAM algorithm.
+   */
+  std::set<size_t> getOutliers();
+
   /** HELPERS **/
  protected:
   /** @brief Preforms a robust update to the system.
