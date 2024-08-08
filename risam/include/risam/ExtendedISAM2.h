@@ -87,6 +87,15 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
    */
   void runBackSubstitution(bool force_full_solve = false) const;
 
+  /** @brief Permits manual modification of the solver's linearization point.
+   * This function can be used for forcefully set the linearization point used by the solver to a specific value.
+   * The variable that is modified should be marked for re-elimination during the next update to see effects.
+   * WARN: This function can have strange effects and should only be used by developers who know what they are doing.
+   * @param key: The variable for which to modify the linearization point
+   * @param value: The new linearization point
+   */
+  void forceSetLinearization(const gtsam::Key& key, const gtsam::Value& value);
+
   /** HELPERS **/
  protected:
   /** @brief Internal helper to run the extended optimization methods (Dog-leg Line Search and D-iSAM2).

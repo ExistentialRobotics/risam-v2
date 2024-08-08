@@ -96,6 +96,11 @@ double ExtendedISAM2::residual(const boost::optional<gtsam::VectorValues>& delta
   return residual(theta);
 }
 
+/*********************************************************************************************************************/
+void ExtendedISAM2::forceSetLinearization(const gtsam::Key& key, const gtsam::Value& value) {
+  this->theta_.update(key, value);
+}
+
 /**
  * ##     ## ######## ##       ########  ######## ########   ######
  * ##     ## ##       ##       ##     ## ##       ##     ## ##    ##
