@@ -115,7 +115,7 @@ class GenericGraduatedFactor : public FACTOR_TYPE, public GraduatedFactor {
 
     // Construct a jacobian factor from the weighted system
     gtsam::FastMap<gtsam::Key, gtsam::Matrix> Ablock_map;
-    for (int i = 0; i < Ablocks.size(); i++) {
+    for (size_t i = 0; i < Ablocks.size(); i++) {
       Ablock_map[keys[i]] = Ablocks[i];
     }
     return boost::make_shared<gtsam::JacobianFactor>(Ablock_map, b);
