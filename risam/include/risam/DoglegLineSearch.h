@@ -4,6 +4,89 @@
 #pragma once
 
 namespace risam {
+namespace dogleg_internal {
+/** There is currently a bug in GTSAM with the implementation of gtsam::DoglegOptimizerImpl::ComputeDoglegPoint.
+ * The details of this bug are outlined in the following github issue: https://github.com/borglab/gtsam/issues/1861
+ * A quick summary is that ComputeBlend is not save to use when the delta is equal to the magnitude of the Gauss
+ * Newton Step. Since we need this functionality for Dogleg Line Search we provide a fixed version of the relevant
+ * section of GTSAM code.
+ *
+ * When The bug is fixed in gtsam the contents of this namespace can be removed and the calls below to
+ * dogleg_internal::ComputeDoglegPoint can be replaced with calls to the GTSAM vetsion of this function
+ *
+ * NOTE: The below are adapted from the GTSAM code base, see their LICENSE below:
+ *  * GTSAM Copyright 2010, Georgia Tech Research Corporation,
+ *  * Atlanta, Georgia 30332-0415
+ *  * All Rights Reserved
+ *  * Authors: Frank Dellaert, et al. (see THANKS for the full author list)
+ *
+ *  * See LICENSE for the license information
+ */
+/* ************************************************************************* */
+inline gtsam::VectorValues ComputeBlend(double delta, const gtsam::VectorValues& x_u, const gtsam::VectorValues& x_n,
+                                        const bool verbose) {
+  // Compute inner products
+  const double un = dot(x_u, x_n);
+  const double uu = dot(x_u, x_u);
+  const double nn = dot(x_n, x_n);
+
+  // Compute quadratic formula terms
+  const double a = uu - 2. * un + nn;
+  const double b = 2. * (un - uu);
+  const double c = uu - delta * delta;
+  double sqrt_b_m4ac = std::sqrt(b * b - 4 * a * c);
+
+  // Compute blending parameter
+  double tau1 = (-b + sqrt_b_m4ac) / (2. * a);
+  double tau2 = (-b - sqrt_b_m4ac) / (2. * a);
+
+  double tau;
+  const double eps = std::numeric_limits<double>::epsilon();  // BUG FIX LINE 1
+  if (-eps <= tau1 && tau1 <= 1.0 + eps) {                    // BUG FIX LINE 2
+    assert(!(0.0 <= tau2 && tau2 <= 1.0));
+    tau = tau1;
+  } else {
+    assert(0.0 <= tau2 && tau2 <= 1.0);
+    tau = tau2;
+  }
+
+  // Compute blended point
+  if (verbose) std::cout << "In blend region with fraction " << tau << " of Newton's method point" << std::endl;
+  gtsam::VectorValues blend = (1. - tau) * x_u;
+  blend += tau * x_n;
+  return blend;
+}
+
+inline gtsam::VectorValues ComputeDoglegPoint(double delta, const gtsam::VectorValues& dx_u,
+                                              const gtsam::VectorValues& dx_n, const bool verbose) {
+  // Get magnitude of each update and find out which segment delta falls in
+  assert(delta >= 0.0);
+  double deltaSq = delta * delta;
+  double x_u_norm_sq = dx_u.squaredNorm();
+  double x_n_norm_sq = dx_n.squaredNorm();
+  if (verbose)
+    std::cout << "Steepest descent magnitude " << std::sqrt(x_u_norm_sq) << ", Newton's method magnitude "
+              << std::sqrt(x_n_norm_sq) << std::endl;
+  if (deltaSq < x_u_norm_sq) {
+    // Trust region is smaller than steepest descent update
+    gtsam::VectorValues x_d = std::sqrt(deltaSq / x_u_norm_sq) * dx_u;
+    if (verbose)
+      std::cout << "In steepest descent region with fraction " << std::sqrt(deltaSq / x_u_norm_sq)
+                << " of steepest descent magnitude" << std::endl;
+    return x_d;
+  } else if (deltaSq < x_n_norm_sq) {
+    // Trust region boundary is between steepest descent point and Newton's method point
+    return ComputeBlend(delta, dx_u, dx_n, verbose);
+  } else {
+    assert(deltaSq >= x_n_norm_sq);
+    if (verbose) std::cout << "In pure Newton's method region" << std::endl;
+    // Trust region is larger than Newton's method point
+    return dx_n;
+  }
+}
+
+}  // namespace dogleg_internal
+
 /// @brief Struct to encapsulate the DoglegLineSearch Algorithm
 struct DoglegLineSearch {
   /// @brief The type of search to perform
@@ -49,7 +132,7 @@ struct DoglegLineSearch {
     }
 
     gtsam::DoglegOptimizerImpl::IterationResult result;
-    result.dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+    result.dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
     result.f_error = isam2.residual(x0.retract(result.dx_d));
     result.delta = step;
 
@@ -68,7 +151,7 @@ struct DoglegLineSearch {
         step += params.step_size * gn_step;
       }
 
-      gtsam::VectorValues dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+      gtsam::VectorValues dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
       gtsam::Values x_d(x0.retract(dx_d));
       double new_F_error = isam2.residual(x_d);
       bool update_increased_error = new_F_error > result.f_error;
@@ -97,8 +180,8 @@ struct DoglegLineSearch {
     double d = a + (b - a) / gr;
 
     while (std::abs(b - a) > 0.1) {
-      double f_error_c = isam2.residual(gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(c, dx_u, dx_n, false));
-      double f_error_d = isam2.residual(gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(d, dx_u, dx_n, false));
+      double f_error_c = isam2.residual(dogleg_internal::ComputeDoglegPoint(c, dx_u, dx_n, false));
+      double f_error_d = isam2.residual(dogleg_internal::ComputeDoglegPoint(d, dx_u, dx_n, false));
       if (f_error_c < f_error_d) {
         b = d;
       } else {
@@ -110,7 +193,7 @@ struct DoglegLineSearch {
     }
     double best_delta = (a + b) / 2.0;
     gtsam::DoglegOptimizerImpl::IterationResult result;
-    result.dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(best_delta, dx_u, dx_n, false);
+    result.dx_d = dogleg_internal::ComputeDoglegPoint(best_delta, dx_u, dx_n, false);
     result.f_error = isam2.residual(x0.retract(result.dx_d));
     result.delta = best_delta;
     return result;
@@ -127,12 +210,12 @@ struct DoglegLineSearch {
     const double step_increment = ((max_step - step) / params.num_grid_samples) + 1e-6;
 
     gtsam::DoglegOptimizerImpl::IterationResult result;
-    result.dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+    result.dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
     result.f_error = isam2.residual(x0.retract(result.dx_d));
     result.delta = step;
 
     while (step <= max_step) {
-      gtsam::VectorValues dx_d = gtsam::DoglegOptimizerImpl::ComputeDoglegPoint(step, dx_u, dx_n, false);
+      gtsam::VectorValues dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
       double error = isam2.residual(x0.retract(dx_d));
       if (error < result.f_error) {
         result.dx_d = dx_d;
