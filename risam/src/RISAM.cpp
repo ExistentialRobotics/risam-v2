@@ -18,7 +18,7 @@ namespace risam {
 
 /*********************************************************************************************************************/
 gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                 const gtsam::FactorIndices& remove_factor_indices,
+                                 bool force_gnc_solve, const gtsam::FactorIndices& remove_factor_indices,
                                  const boost::optional<gtsam::FastMap<gtsam::Key, int> >& constrained_keys,
                                  const boost::optional<gtsam::FastList<gtsam::Key> >& no_relin_keys,
                                  const boost::optional<gtsam::FastList<gtsam::Key> >& extra_reelim_keys,
@@ -29,12 +29,12 @@ gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors,
   update_params.noRelinKeys = no_relin_keys;
   update_params.extraReelimKeys = extra_reelim_keys;
   update_params.force_relinearize = force_relinearize;
-  return update(new_factors, new_theta, update_params);
+  return update(new_factors, new_theta, force_gnc_solve, update_params);
 }
 
 /*********************************************************************************************************************/
 gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                 const gtsam::ISAM2UpdateParams& update_params) {
+                                 bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params) {
   // Determine if the update includes any graduated factors (i.e. potential outliers)
   bool update_includes_potential_outliers = false;
   for (auto& factor : new_factors) {
@@ -45,9 +45,9 @@ gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors,
   // Update housekeeping for any mu_inits
   updateHouseKeeping(new_factors, update_params);
 
-  // Run the update: robust if we have potential outliers otherwise standard iSAM2
+  // Run the update: robust if we have potential outliers (or if requested) otherwise standard iSAM2
   gtsam::ISAM2Result result;
-  if (update_includes_potential_outliers) {
+  if (force_gnc_solve || update_includes_potential_outliers) {
     result = updateRobust(new_factors, new_theta, update_params);
   } else {
     result = solver_->update(new_factors, new_theta, update_params);

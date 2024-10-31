@@ -90,18 +90,20 @@ class RISAM {
     solver_ = std::make_unique<ExtendedISAM2>(params_.isam2_params, params_.optimization_params);
   }
 
-  /// @brief Update Interface. See ISAM2 docs for details as parameters match exactly
+  /// @brief Update Interface. See ISAM2 docs for details as parameters match (almost) exactly
+  /// @param force_gnc_solve - overrides internal RISAM logic and performs a robust update
   gtsam::ISAM2Result update(const gtsam::NonlinearFactorGraph& new_factors = gtsam::NonlinearFactorGraph(),
-                            const gtsam::Values& new_theta = gtsam::Values(),
+                            const gtsam::Values& new_theta = gtsam::Values(), bool force_gnc_solve = false,
                             const gtsam::FactorIndices& remove_factor_indices = gtsam::FactorIndices(),
                             const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = boost::none,
                             const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = boost::none,
                             const boost::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys = boost::none,
                             bool force_relinearize = false);
 
-  /// @brief Update Interface. See ISAM2 docs for details as parameters match exactly
+  /// @brief Update Interface. See ISAM2 docs for details as parameters match (almost) exactly
+  /// @param force_gnc_solve - overrides internal RISAM logic and performs a robust update
   gtsam::ISAM2Result update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                            const gtsam::ISAM2UpdateParams& update_params);
+                            bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params);
 
   /// @brief Returns the current estimate from the solver
   gtsam::Values calculateEstimate();
