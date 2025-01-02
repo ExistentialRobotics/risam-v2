@@ -52,6 +52,10 @@ class GraduatedFactor {
 
   /// @brief Returns the value of \mu_{init} for this graduated kernel
   const GraduatedKernel::shared_ptr kernel() const;
+
+  /// @brief Updates the Kernel of this Graduated Factor
+  /// WARN: Resets mu_ to the mu_init of the kernel
+  void updateKernel(const GraduatedKernel::shared_ptr& new_kernel);
 };
 
 template <class FACTOR_TYPE>

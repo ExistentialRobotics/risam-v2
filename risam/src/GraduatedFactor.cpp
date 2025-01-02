@@ -14,4 +14,10 @@ GraduatedFactor::GraduatedFactor(const GraduatedFactor& other) : kernel_(other.k
 /* ************************************************************************* */
 const GraduatedKernel::shared_ptr GraduatedFactor::kernel() const { return kernel_; }
 
+/* ************************************************************************* */
+void GraduatedFactor::updateKernel(const GraduatedKernel::shared_ptr& new_kernel) {
+  kernel_ = new_kernel;
+  *mu_ = new_kernel->muInit();
+}
+
 }  // namespace risam
