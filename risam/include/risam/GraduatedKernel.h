@@ -64,7 +64,7 @@ class GraduatedKernel {
   double muInit() const { return mu_init_; }
 
   /// @brief Returns the next value of \mu for this graduated kernel
-  virtual double updateMu(const double &mu, const double &residual) const = 0;
+  virtual double updateMu(const double &mu, const double &residual, const double &current_mu_init) const = 0;
 
   /// @brief Returns an incremented mu_init, used to decrease the influence of known outliers
   virtual double incrementMuInit(const double &mu_init) const = 0;
@@ -135,7 +135,7 @@ class SIGKernel : public GraduatedKernel {
  public:
   double error(const double &residual, const double &mu) const override;
   double weight(const double &residual, const double &mu) const override;
-  double updateMu(const double &mu, const double &residual) const override;
+  double updateMu(const double &mu, const double &residual, const double &current_mu_init) const override;
   double incrementMuInit(const double &mu) const override;
   double incrementMuInitInv(const double &mu) const override;
   bool isMuConverged(const double &mu) const override;

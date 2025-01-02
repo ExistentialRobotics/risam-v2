@@ -80,7 +80,8 @@ gtsam::ISAM2Result RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_fa
     gtsam::FastList<gtsam::Key> convexKeys;
     for (gtsam::FactorIndex fidx : remaining_convex_factors) {
       auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
-      *(mu_[fidx]) = grad_factor->kernel()->updateMu(*(mu_[fidx]), grad_factor->residual(current_est));
+      *(mu_[fidx]) =
+          grad_factor->kernel()->updateMu(*(mu_[fidx]), grad_factor->residual(current_est), *(mu_inits_[fidx]));
       convexKeys.insert(convexKeys.end(), factors_.at(fidx)->begin(), factors_.at(fidx)->end());
     }
 

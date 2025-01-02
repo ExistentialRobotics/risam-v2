@@ -21,21 +21,24 @@ double SIGKernel::weight(const double &residual, const double &mu) const {
 }
 
 /*********************************************************************************************************************/
-double SIGKernel::updateMu(const double &mu, const double &residual) const {
+double SIGKernel::updateMu(const double &mu, const double &residual, const double &current_mu_init) const {
   if (params_.mu_update_strat == MuUpdateStrategy::MCGANN_2023) {
     // Mu update empirically discovered and presented in the orig riSAM paper
     return std::min(1.0, mu + (mu - mu_init_ + 0.1) * 1.2);
   } else if (params_.mu_update_strat == MuUpdateStrategy::SIMPLE_HUBER) {
-    // Simple mu update of [0, 0.5, 1.0] where 0.5 results in approximately the huber kernel
-    return std::min(1.0, mu + 0.5);
+    // Simple mu update of [0.0, 0.5, 1.0] where 0.5 results in approximately the huber kernel
+    return mu < 0.5 ? 0.5 : 1.0;
   } else if (params_.mu_update_strat == MuUpdateStrategy::KANG_2023) {
     // 3 Step process [0, mu*, 1] where mu* is the inflection point for the current residual
     double upper_bound = boost::math::quantile(boost::math::chi_squared_distribution<double>(params_.dof), 0.9);
-    if (mu == 0.0 && residual > params_.shape_param / std::sqrt(3) && residual < upper_bound) {
-      return bisectionMuSearch([residual, this](double new_mu) { return secondDerivative(residual, new_mu); }, 0.5, 1.0,
-                               1e-9);
+    if (mu == current_mu_init && residual > params_.shape_param / std::sqrt(3) && residual < upper_bound) {
+      double mu_inflection = bisectionMuSearch(
+          [residual, this](double new_mu) { return secondDerivative(residual, new_mu); }, 0.5, 1.0, 1e-9);
+
+      // If the inflection point is less than the current mu_init skip to mu_final
+      return mu_inflection <= current_mu_init ? 1.0 : mu_inflection;
     } else {
-      // If mu != 0.0 then we have already run the mu* update, so return 1.0
+      // If mu > mu_init then we have already run the mu* update, so return 1.0
       // If r < c/sqrt(3) then the result will be > 1.0 so skip newtons and return 1.0
       // If r > X(0.9) after the convex iter then this measurement is most definitely an outlier so go to 1.0
       return 1.0;
@@ -45,10 +48,10 @@ double SIGKernel::updateMu(const double &mu, const double &residual) const {
   } else if (params_.mu_update_strat == MuUpdateStrategy::FOURTHS) {  // [0.0, 0.25, 0.5, 0.75, 1.0]
     return std::min(1.0, mu + 0.25);
   } else if (params_.mu_update_strat == MuUpdateStrategy::ASYM_FOURTHS) {  // [0.0, 0.5, 0.75, 1.0]
-    if (mu == 0.0) return 0.5;                                             // Skip 0.25
+    if (mu == current_mu_init) return std::min(1.0, mu + 0.5);            // Skip 0.25
     return std::min(1.0, mu + 0.25);
   } else if (params_.mu_update_strat == MuUpdateStrategy::NONCONVEX) {  // [0.0, 0.7, 0.9, 1.0]
-    if (mu == 0.0) return 0.7;
+    if (mu == current_mu_init) return std::min(1.0, mu + 0.7);
     return std::min(1.0, mu + 0.2);
   } else {
     throw std::runtime_error("updateMu: requested MuUpdateStrategy is not implemented.");
