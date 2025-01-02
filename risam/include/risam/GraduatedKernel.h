@@ -101,13 +101,20 @@ class SIGKernel : public GraduatedKernel {
     MuUpdateStrategy mu_update_strat{MuUpdateStrategy::MCGANN_2023};
     /// @brief The update strategy to use for mu_init increments
     MuInitIncrementStrategy mu_init_inc_strat{MuInitIncrementStrategy::MCGANN_2023};
+    /// @brief User specified mu_init.
+    /// This will change the first mu_init used by risam, but mu_init updates can adjust to the absolute mu_init of 0.0
+    double initial_mu_init{0.0};
 
     /// @brief Default Constructor
     explicit Parameters() = default;
     /// @brief Parameterized Constructor
     Parameters(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat,
-               MuInitIncrementStrategy mu_init_inc_strat)
-        : chi2_thresh(chi2_thresh), dof(dof), mu_update_strat(mu_update_strat), mu_init_inc_strat(mu_init_inc_strat) {
+               MuInitIncrementStrategy mu_init_inc_strat, double initial_mu_init)
+        : chi2_thresh(chi2_thresh),
+          dof(dof),
+          mu_update_strat(mu_update_strat),
+          mu_init_inc_strat(mu_init_inc_strat),
+          initial_mu_init(initial_mu_init) {
       this->shape_param = boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_thresh);
     }
     /// @brief Static Constructor to work around GCC Bug
@@ -121,15 +128,18 @@ class SIGKernel : public GraduatedKernel {
   /** @brief Params Constructor
    * @param params: The parameters to configure the kernel
    */
-  SIGKernel(const Parameters params = Parameters::Default()) : GraduatedKernel(0.0, 1.0), params_(params) {};
+  SIGKernel(const Parameters params = Parameters::Default())
+      : GraduatedKernel(params.initial_mu_init, 1.0), params_(params) {};
 
   /** @brief Individual Parameter Constructor
    * @param shape_param: The shape parameter of the GM kernel
    * @param mu_update_strat: The update strategy to use for mu updates
    * @param mu_init_inc_strat: The update strategy to use for mu_init increments
    */
-  SIGKernel(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat)
-      : GraduatedKernel(0.0, 1.0), params_(Parameters(chi2_thresh, dof, mu_update_strat, mu_init_inc_strat)) {};
+  SIGKernel(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat,
+            double initial_mu_init)
+      : GraduatedKernel(initial_mu_init, 1.0),
+        params_(Parameters(chi2_thresh, dof, mu_update_strat, mu_init_inc_strat, initial_mu_init)) {};
 
   /** Interface **/
  public:

@@ -24,7 +24,7 @@ double SIGKernel::weight(const double &residual, const double &mu) const {
 double SIGKernel::updateMu(const double &mu, const double &residual, const double &current_mu_init) const {
   if (params_.mu_update_strat == MuUpdateStrategy::MCGANN_2023) {
     // Mu update empirically discovered and presented in the orig riSAM paper
-    return std::min(1.0, mu + (mu - mu_init_ + 0.1) * 1.2);
+    return std::min(1.0, mu + (mu + 0.1) * 1.2);
   } else if (params_.mu_update_strat == MuUpdateStrategy::SIMPLE_HUBER) {
     // Simple mu update of [0.0, 0.5, 1.0] where 0.5 results in approximately the huber kernel
     return mu < 0.5 ? 0.5 : 1.0;
@@ -48,7 +48,7 @@ double SIGKernel::updateMu(const double &mu, const double &residual, const doubl
   } else if (params_.mu_update_strat == MuUpdateStrategy::FOURTHS) {  // [0.0, 0.25, 0.5, 0.75, 1.0]
     return std::min(1.0, mu + 0.25);
   } else if (params_.mu_update_strat == MuUpdateStrategy::ASYM_FOURTHS) {  // [0.0, 0.5, 0.75, 1.0]
-    if (mu == current_mu_init) return std::min(1.0, mu + 0.5);            // Skip 0.25
+    if (mu == current_mu_init) return std::min(1.0, mu + 0.5);             // Skip 0.25
     return std::min(1.0, mu + 0.25);
   } else if (params_.mu_update_strat == MuUpdateStrategy::NONCONVEX) {  // [0.0, 0.7, 0.9, 1.0]
     if (mu == current_mu_init) return std::min(1.0, mu + 0.7);
@@ -62,7 +62,7 @@ double SIGKernel::updateMu(const double &mu, const double &residual, const doubl
 double SIGKernel::incrementMuInit(const double &mu) const {
   if (params_.mu_init_inc_strat == MuInitIncrementStrategy::MCGANN_2023) {
     // Mu init update Empirically discovered and presented in the orig riSAM paper [Non-Symmetric]
-    return std::min(1.0, mu + (mu - mu_init_ + 0.1) * 1.2);
+    return std::min(1.0, mu + (mu + 0.1) * 1.2);
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_3) {
     // Simple Update with 3 steps from init to final
     return std::min(1.0, mu + (1.0 / 3.0));
