@@ -145,9 +145,12 @@ class SIGKernel : public GraduatedKernel {
       : GraduatedKernel(params.initial_mu_init, 1.0), params_(params) {};
 
   /** @brief Individual Parameter Constructor
-   * @param shape_param: The shape parameter of the GM kernel // TODO
+   * @param chi2_thresh: Chi^2 thresh above which we expect outliers
+   * @param influence_thresh: The max influence of an outlier
+   * @param dof: The degrees of freedom for the Chi^2 distribution
    * @param mu_update_strat: The update strategy to use for mu updates
    * @param mu_init_inc_strat: The update strategy to use for mu_init increments
+   * @param initial_mu_init: The initial mu_init to use (this can be changed if incremented)
    */
   SIGKernel(double chi2_thresh, double influence_threshold, size_t dof, MuUpdateStrategy mu_update_strat,
             MuInitIncrementStrategy mu_init_inc_strat, double initial_mu_init)
