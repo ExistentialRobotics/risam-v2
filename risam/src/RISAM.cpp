@@ -128,7 +128,8 @@ std::set<size_t> RISAM::getOutliers() {
     GraduatedFactor::shared_ptr grad_ptr = boost::dynamic_pointer_cast<GraduatedFactor>(nlf_ptr);
     if (grad_ptr) {
       SIGKernel::shared_ptr kernel_ptr = boost::dynamic_pointer_cast<SIGKernel>(grad_ptr->kernel());
-      const double thresh = kernel_ptr->params_.shape_param;
+      auto dist = boost::math::chi_squared_distribution<double>(nlf_ptr->dim());
+      const double thresh = boost::math::quantile(dist, kernel_ptr->params_.chi2_thresh);
       const double residual = grad_ptr->residual(current_est);
       if (residual > thresh) outlier_factors.insert(i);
     }

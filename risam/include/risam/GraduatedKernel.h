@@ -91,12 +91,17 @@ class SIGKernel : public GraduatedKernel {
   enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4, EQUAL_5 };
 
   struct Parameters {
-    /// @brief The Chi^2 thresh used to compute the shape parameter
+    /// @brief The Chi^2 thresh used to compute the shape parameter.
+    /// We expect outliers to have error greater than the inverse cdf of this value
     double chi2_thresh{0.95};
+    /// @brief The influence threshold used to compute the shape parameter
+    /// We want outliers to exert influence (kernel derivative) less than this value
+    double influence_thresh{0.1};
     /// @brief The Degrees of freedom for the Chi^2 distribution
     size_t dof{3};
-    /// @brief The shape parameter of the GM kernel
-    double shape_param{7.814727903251179};  // For 0.95 thresh and 3 dof
+    /// @brief The shape parameter of the GM kernel.
+    /// Computed such that residuals greater than Chi^2 thresh have "influence" or d/dr(\rho(r^2)) < influence_thresh
+    double shape_param{2.30425899509};  // For 0.95 Chi^2 thresh 0.1 influence thresh and 3 dof
     /// @brief The update strategy to use for mu updates
     MuUpdateStrategy mu_update_strat{MuUpdateStrategy::MCGANN_2023};
     /// @brief The update strategy to use for mu_init increments
@@ -108,14 +113,22 @@ class SIGKernel : public GraduatedKernel {
     /// @brief Default Constructor
     explicit Parameters() = default;
     /// @brief Parameterized Constructor
-    Parameters(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat,
+    Parameters(double chi2_thresh, double influence_thresh, size_t dof, MuUpdateStrategy mu_update_strat,
                MuInitIncrementStrategy mu_init_inc_strat, double initial_mu_init)
         : chi2_thresh(chi2_thresh),
+          influence_thresh(influence_thresh),
           dof(dof),
           mu_update_strat(mu_update_strat),
           mu_init_inc_strat(mu_init_inc_strat),
           initial_mu_init(initial_mu_init) {
-      this->shape_param = boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_thresh);
+      // Compute the shape param such that anything with residual greater than that defined by the chi2 thresh has an
+      // influence (derivative) less than the influence threshold
+      const double outlier_residual_thresh =
+          boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_thresh);
+      const double t1 = std::sqrt(2 * influence_thresh * std::pow(outlier_residual_thresh, 5));
+      const double t2 = influence_thresh * std::pow(outlier_residual_thresh, 2);
+      const double t3 = influence_thresh - 2 * outlier_residual_thresh;
+      this->shape_param = std::sqrt(-((t1 + t2) / t3));
     }
     /// @brief Static Constructor to work around GCC Bug
     static Parameters Default() { return Parameters(); };
@@ -132,14 +145,15 @@ class SIGKernel : public GraduatedKernel {
       : GraduatedKernel(params.initial_mu_init, 1.0), params_(params) {};
 
   /** @brief Individual Parameter Constructor
-   * @param shape_param: The shape parameter of the GM kernel
+   * @param shape_param: The shape parameter of the GM kernel // TODO
    * @param mu_update_strat: The update strategy to use for mu updates
    * @param mu_init_inc_strat: The update strategy to use for mu_init increments
    */
-  SIGKernel(double chi2_thresh, size_t dof, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat,
-            double initial_mu_init)
+  SIGKernel(double chi2_thresh, double influence_threshold, size_t dof, MuUpdateStrategy mu_update_strat,
+            MuInitIncrementStrategy mu_init_inc_strat, double initial_mu_init)
       : GraduatedKernel(initial_mu_init, 1.0),
-        params_(Parameters(chi2_thresh, dof, mu_update_strat, mu_init_inc_strat, initial_mu_init)) {};
+        params_(
+            Parameters(chi2_thresh, influence_threshold, dof, mu_update_strat, mu_init_inc_strat, initial_mu_init)) {};
 
   /** Interface **/
  public:
