@@ -125,10 +125,12 @@ struct DoglegLineSearch {
       /// The search bounds (min_step, max_step) are fixed bounds in units of delta
       max_step = std::min(params.max_delta, gn_step);
       step = std::min(params.min_delta, gn_step);
+      step = std::min(step, max_step);  // Edge case min_step > max_step
     } else if (params.bounds_type == SearchBoundsType::PROP) {
       /// The search bounds (min_step, max_step) are given as proportions of the GN step
       max_step = params.max_delta * gn_step;
       step = params.min_delta * gn_step;
+      step = std::min(step, max_step);  // Edge case min_step > max_step
     }
 
     gtsam::DoglegOptimizerImpl::IterationResult result;
