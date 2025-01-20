@@ -40,6 +40,21 @@ class RISAM {
     size_t number_extra_iters{1};
   };
 
+  /** @brief Struct containing information about the riSAM update
+   * See below for details about the information included
+   */
+  struct UpdateResult {
+    /// @brief The iSAM2 result from the first internal update [Note riSAM may run multiple internal updates]
+    gtsam::ISAM2Result isam2_result;
+
+    /// @brief The set variables directly involved in the update
+    std::set<gtsam::Key> involved_variables;
+    /// @brief The set of variables affected by the update
+    std::set<gtsam::Key> affected_variables;
+    /// @brief The set of factors convexified in this update
+    std::set<gtsam::FactorIndex> convexified_factors;
+  };
+
   /** FIELDS **/
  protected:
   /// @brief Configuration parameters for the riSAM algorithm
@@ -78,7 +93,7 @@ class RISAM {
     params_.isam2_params.relinearizeSkip = 1;             // We must have relinearization skip as 1
     params_.isam2_params.cacheLinearizedFactors = false;  // We must not use cached factors
     /** Param override explanation
-     * To ensure that we update the current estimate theta_ after each intermediate GNC iteration we must use
+     * To ensure that we update the current estimated theta_ after each intermediate GNC iteration we must use
      * relinearizeSkip = 1 so that we allow relinearization at any step it is needed.
      *
      * For each intermediate GNC iteration we update mu_ values for convex GraduatedFactors to ensure that
@@ -92,18 +107,18 @@ class RISAM {
 
   /// @brief Update Interface. See ISAM2 docs for details as parameters match (almost) exactly
   /// @param force_gnc_solve - overrides internal RISAM logic and performs a robust update
-  gtsam::ISAM2Result update(const gtsam::NonlinearFactorGraph& new_factors = gtsam::NonlinearFactorGraph(),
-                            const gtsam::Values& new_theta = gtsam::Values(), bool force_gnc_solve = false,
-                            const gtsam::FactorIndices& remove_factor_indices = gtsam::FactorIndices(),
-                            const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = boost::none,
-                            const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = boost::none,
-                            const boost::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys = boost::none,
-                            bool force_relinearize = false);
+  UpdateResult update(const gtsam::NonlinearFactorGraph& new_factors = gtsam::NonlinearFactorGraph(),
+                      const gtsam::Values& new_theta = gtsam::Values(), bool force_gnc_solve = false,
+                      const gtsam::FactorIndices& remove_factor_indices = gtsam::FactorIndices(),
+                      const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = boost::none,
+                      const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = boost::none,
+                      const boost::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys = boost::none,
+                      bool force_relinearize = false);
 
   /// @brief Update Interface. See ISAM2 docs for details as parameters match (almost) exactly
   /// @param force_gnc_solve - overrides internal RISAM logic and performs a robust update
-  gtsam::ISAM2Result update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                            bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params);
+  UpdateResult update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                      bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params);
 
   /// @brief Returns the current estimate from the solver
   gtsam::Values calculateEstimate();
@@ -135,8 +150,8 @@ class RISAM {
    * inlier/outlier measurements)
    * @see ISAM2::update for details on params
    */
-  gtsam::ISAM2Result updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                  const gtsam::ISAM2UpdateParams& update_params);
+  UpdateResult updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                            const gtsam::ISAM2UpdateParams& update_params);
 
   /** @brief Update housekeeping information for riSAM this involved:
    * 1. Determining the indicies that each factor in new_factors will be inserted into
@@ -163,12 +178,15 @@ class RISAM {
   /** @brief Convexifies factors involved in the update
    * Finds all factors inside the total affected set, and involved in the update defined by new factors.
    * Marks those factors as convex and resets mu_ to the factors current mu_init_
-   * See RISAM::update for parameter details
+   * See RISAM::update for first three parameter details
+   * @param update_result: structure containing information about this update, modified by this function to fill in
+   * info about involved and affected variables as well as convexified factors
    * @returns The indicies of all factors convexified in the update defined by the given parameters.
    */
   std::set<gtsam::FactorIndex> convexifyInvolvedFactors(const gtsam::NonlinearFactorGraph& new_factors,
                                                         const gtsam::Values& new_theta,
-                                                        const gtsam::ISAM2UpdateParams& update_params);
+                                                        const gtsam::ISAM2UpdateParams& update_params,
+                                                        UpdateResult& update_result);
 };
 
 }  // namespace risam

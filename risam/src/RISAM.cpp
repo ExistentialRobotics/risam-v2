@@ -17,12 +17,12 @@ namespace risam {
  */
 
 /*********************************************************************************************************************/
-gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                 bool force_gnc_solve, const gtsam::FactorIndices& remove_factor_indices,
-                                 const boost::optional<gtsam::FastMap<gtsam::Key, int> >& constrained_keys,
-                                 const boost::optional<gtsam::FastList<gtsam::Key> >& no_relin_keys,
-                                 const boost::optional<gtsam::FastList<gtsam::Key> >& extra_reelim_keys,
-                                 bool force_relinearize) {
+RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                                  bool force_gnc_solve, const gtsam::FactorIndices& remove_factor_indices,
+                                  const boost::optional<gtsam::FastMap<gtsam::Key, int> >& constrained_keys,
+                                  const boost::optional<gtsam::FastList<gtsam::Key> >& no_relin_keys,
+                                  const boost::optional<gtsam::FastList<gtsam::Key> >& extra_reelim_keys,
+                                  bool force_relinearize) {
   gtsam::ISAM2UpdateParams update_params;
   update_params.removeFactorIndices = remove_factor_indices;
   update_params.constrainedKeys = constrained_keys;
@@ -33,8 +33,8 @@ gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors,
 }
 
 /*********************************************************************************************************************/
-gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                 bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params) {
+RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                                  bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params) {
   // Determine if the update includes any graduated factors (i.e. potential outliers)
   bool update_includes_potential_outliers = false;
   for (auto& factor : new_factors) {
@@ -46,11 +46,11 @@ gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors,
   updateHouseKeeping(new_factors, update_params);
 
   // Run the update: robust if we have potential outliers (or if requested) otherwise standard iSAM2
-  gtsam::ISAM2Result result;
+  UpdateResult result;
   if (force_gnc_solve || update_includes_potential_outliers) {
     result = updateRobust(new_factors, new_theta, update_params);
   } else {
-    result = solver_->update(new_factors, new_theta, update_params);
+    result.isam2_result = solver_->update(new_factors, new_theta, update_params);
     solver_->runBackSubstitution();
   }
 
@@ -61,13 +61,17 @@ gtsam::ISAM2Result RISAM::update(const gtsam::NonlinearFactorGraph& new_factors,
 }
 
 /*********************************************************************************************************************/
-gtsam::ISAM2Result RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                       const gtsam::ISAM2UpdateParams& update_params) {
+RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                                        const gtsam::ISAM2UpdateParams& update_params) {
+  // Setup the result structure
+  UpdateResult update_result;
+
   // Convexify involved factors
-  std::set<gtsam::FactorIndex> convex_factors = convexifyInvolvedFactors(new_factors, new_theta, update_params);
+  std::set<gtsam::FactorIndex> convex_factors =
+      convexifyInvolvedFactors(new_factors, new_theta, update_params, update_result);
 
   // Run the initial update to add new factors, after this the iSAM2 factors/var_index will match the risam copies
-  gtsam::ISAM2Result result = solver_->update(new_factors, new_theta, update_params);
+  update_result.isam2_result = solver_->update(new_factors, new_theta, update_params);
   solver_->runBackSubstitution();
 
   // Run GNC iterations until all convex factors have converged w.r.t. mu_
@@ -107,7 +111,7 @@ gtsam::ISAM2Result RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_fa
     solver_->runBackSubstitution();
   }
 
-  return result;
+  return update_result;
 }
 
 /*********************************************************************************************************************/
@@ -222,14 +226,17 @@ void RISAM::incrementMuInits() {
 /*********************************************************************************************************************/
 std::set<gtsam::FactorIndex> RISAM::convexifyInvolvedFactors(const gtsam::NonlinearFactorGraph& new_factors,
                                                              const gtsam::Values& new_theta,
-                                                             const gtsam::ISAM2UpdateParams& update_params) {
+                                                             const gtsam::ISAM2UpdateParams& update_params,
+                                                             UpdateResult& update_result) {
   // Gather all involved keys - Involved keys are directly induced by the new factors
   gtsam::KeySet new_factor_keys = new_factors.keys();
   gtsam::KeySet involved_keys = solver_->traverseTop(new_factors.keyVector());
   involved_keys.insert(new_factor_keys.begin(), new_factor_keys.end());
+  update_result.involved_variables = involved_keys;
 
   // Gather all affected keys - Super set of involved keys including keys modified by user params
   auto [affected_keys, is_batch_update] = solver_->preComputeUpdateInfo(new_factors, new_theta, update_params);
+  update_result.affected_variables = affected_keys;
 
   // Convexify update-involved factors
   std::set<gtsam::FactorIndex> convex_factors;
@@ -254,6 +261,8 @@ std::set<gtsam::FactorIndex> RISAM::convexifyInvolvedFactors(const gtsam::Nonlin
       }
     }
   }
+
+  update_result.convexified_factors = convex_factors;
   return convex_factors;
 }
 
