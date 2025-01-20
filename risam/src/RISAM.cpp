@@ -18,10 +18,11 @@ namespace risam {
 
 /*********************************************************************************************************************/
 RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                  bool force_gnc_solve, const gtsam::FactorIndices& remove_factor_indices,
-                                  const boost::optional<gtsam::FastMap<gtsam::Key, int> >& constrained_keys,
-                                  const boost::optional<gtsam::FastList<gtsam::Key> >& no_relin_keys,
-                                  const boost::optional<gtsam::FastList<gtsam::Key> >& extra_reelim_keys,
+                                  const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                                  const gtsam::FactorIndices& remove_factor_indices,
+                                  const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys,
+                                  const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys,
+                                  const boost::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys,
                                   bool force_relinearize) {
   gtsam::ISAM2UpdateParams update_params;
   update_params.removeFactorIndices = remove_factor_indices;
@@ -29,12 +30,13 @@ RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors
   update_params.noRelinKeys = no_relin_keys;
   update_params.extraReelimKeys = extra_reelim_keys;
   update_params.force_relinearize = force_relinearize;
-  return update(new_factors, new_theta, force_gnc_solve, update_params);
+  return update(new_factors, new_theta, extra_gnc_involved_keys, update_params);
 }
 
 /*********************************************************************************************************************/
 RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                  bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params) {
+                                  const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                                  const gtsam::ISAM2UpdateParams& update_params) {
   // Determine if the update includes any graduated factors (i.e. potential outliers)
   bool update_includes_potential_outliers = false;
   for (auto& factor : new_factors) {
@@ -47,8 +49,8 @@ RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors
 
   // Run the update: robust if we have potential outliers (or if requested) otherwise standard iSAM2
   UpdateResult result;
-  if (force_gnc_solve || update_includes_potential_outliers) {
-    result = updateRobust(new_factors, new_theta, update_params);
+  if (extra_gnc_involved_keys || update_includes_potential_outliers) {
+    result = updateRobust(new_factors, new_theta, extra_gnc_involved_keys, update_params);
   } else {
     result.isam2_result = solver_->update(new_factors, new_theta, update_params);
     solver_->runBackSubstitution();
@@ -62,16 +64,20 @@ RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors
 
 /*********************************************************************************************************************/
 RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                                        const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
                                         const gtsam::ISAM2UpdateParams& update_params) {
   // Setup the result structure
   UpdateResult update_result;
 
+  // Create params for the initial update, note these may be modified by convexifyInvolvedFactors
+  gtsam::ISAM2UpdateParams initial_update_params = update_params;
+
   // Convexify involved factors
   std::set<gtsam::FactorIndex> convex_factors =
-      convexifyInvolvedFactors(new_factors, new_theta, update_params, update_result);
+      convexifyInvolvedFactors(new_factors, new_theta, extra_gnc_involved_keys, initial_update_params, update_result);
 
   // Run the initial update to add new factors, after this the iSAM2 factors/var_index will match the risam copies
-  update_result.isam2_result = solver_->update(new_factors, new_theta, update_params);
+  update_result.isam2_result = solver_->update(new_factors, new_theta, initial_update_params);
   solver_->runBackSubstitution();
 
   // Run GNC iterations until all convex factors have converged w.r.t. mu_
@@ -224,19 +230,28 @@ void RISAM::incrementMuInits() {
 }
 
 /*********************************************************************************************************************/
-std::set<gtsam::FactorIndex> RISAM::convexifyInvolvedFactors(const gtsam::NonlinearFactorGraph& new_factors,
-                                                             const gtsam::Values& new_theta,
-                                                             const gtsam::ISAM2UpdateParams& update_params,
-                                                             UpdateResult& update_result) {
+std::set<gtsam::FactorIndex> RISAM::convexifyInvolvedFactors(
+    const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+    const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys, gtsam::ISAM2UpdateParams& update_params,
+    UpdateResult& update_result) {
   // Gather all involved keys - Involved keys are directly induced by the new factors
   gtsam::KeySet new_factor_keys = new_factors.keys();
   gtsam::KeySet involved_keys = solver_->traverseTop(new_factors.keyVector());
   involved_keys.insert(new_factor_keys.begin(), new_factor_keys.end());
-  update_result.involved_variables = involved_keys;
+
+  // Add to the gathered involved keys, any keys specified by the user
+  if (extra_gnc_involved_keys) {
+    involved_keys.insert(extra_gnc_involved_keys->begin(), extra_gnc_involved_keys->end());
+    // For any user specified involved keys also add them to the extra-reelim
+    if (!update_params.extraReelimKeys) {
+      update_params.extraReelimKeys = gtsam::FastList<gtsam::Key>();  // create if it does not exist
+    }
+    update_params.extraReelimKeys->insert(update_params.extraReelimKeys->end(), extra_gnc_involved_keys->begin(),
+                                          extra_gnc_involved_keys->end());
+  }
 
   // Gather all affected keys - Super set of involved keys including keys modified by user params
   auto [affected_keys, is_batch_update] = solver_->preComputeUpdateInfo(new_factors, new_theta, update_params);
-  update_result.affected_variables = affected_keys;
 
   // Convexify update-involved factors
   std::set<gtsam::FactorIndex> convex_factors;
@@ -262,7 +277,12 @@ std::set<gtsam::FactorIndex> RISAM::convexifyInvolvedFactors(const gtsam::Nonlin
     }
   }
 
+  // Fill out the Update Result
+  update_result.involved_variables = involved_keys;
   update_result.convexified_factors = convex_factors;
+  update_result.affected_variables = affected_keys;
+
+  // Return
   return convex_factors;
 }
 

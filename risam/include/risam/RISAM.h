@@ -106,9 +106,11 @@ class RISAM {
   }
 
   /// @brief Update Interface. See ISAM2 docs for details as parameters match (almost) exactly
-  /// @param force_gnc_solve - overrides internal RISAM logic and performs a robust update
+  /// @param extra_gnc_involved_keys - overrides internal RISAM logic and performs a robust update.
+  /// All extra involved keys will be treated as being apart of the current update wrt factor convexification
   UpdateResult update(const gtsam::NonlinearFactorGraph& new_factors = gtsam::NonlinearFactorGraph(),
-                      const gtsam::Values& new_theta = gtsam::Values(), bool force_gnc_solve = false,
+                      const gtsam::Values& new_theta = gtsam::Values(),
+                      const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys = boost::none,
                       const gtsam::FactorIndices& remove_factor_indices = gtsam::FactorIndices(),
                       const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = boost::none,
                       const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = boost::none,
@@ -118,7 +120,8 @@ class RISAM {
   /// @brief Update Interface. See ISAM2 docs for details as parameters match (almost) exactly
   /// @param force_gnc_solve - overrides internal RISAM logic and performs a robust update
   UpdateResult update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                      bool force_gnc_solve, const gtsam::ISAM2UpdateParams& update_params);
+                      const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                      const gtsam::ISAM2UpdateParams& update_params);
 
   /// @brief Returns the current estimate from the solver
   gtsam::Values calculateEstimate();
@@ -151,6 +154,7 @@ class RISAM {
    * @see ISAM2::update for details on params
    */
   UpdateResult updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+                            const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
                             const gtsam::ISAM2UpdateParams& update_params);
 
   /** @brief Update housekeeping information for riSAM this involved:
@@ -183,10 +187,10 @@ class RISAM {
    * info about involved and affected variables as well as convexified factors
    * @returns The indicies of all factors convexified in the update defined by the given parameters.
    */
-  std::set<gtsam::FactorIndex> convexifyInvolvedFactors(const gtsam::NonlinearFactorGraph& new_factors,
-                                                        const gtsam::Values& new_theta,
-                                                        const gtsam::ISAM2UpdateParams& update_params,
-                                                        UpdateResult& update_result);
+  std::set<gtsam::FactorIndex> convexifyInvolvedFactors(
+      const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
+      const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+      gtsam::ISAM2UpdateParams& internal_update_params, UpdateResult& update_result);
 };
 
 }  // namespace risam

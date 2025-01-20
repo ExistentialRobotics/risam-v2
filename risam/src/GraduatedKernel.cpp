@@ -65,14 +65,17 @@ double SIGKernel::incrementMuInit(const double &mu) const {
     // Mu init update Empirically discovered and presented in the orig riSAM paper [Non-Symmetric]
     return std::min(1.0, mu + (mu + 0.1) * 1.2);
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_3) {
-    // Simple Update with 3 steps from init to final
+    // Simple update with 3 steps from init to final
     return std::min(1.0, mu + (1.0 / 3.0));
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_4) {
-    // Simple Update with 4 steps from init to final
-    return std::min(1.0, mu + (1.0 / 4.0));
+    // Simple update with 4 steps from init to final
+    return std::min(1.0, mu + 0.25);
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_5) {
-    // Simple Update with 5 steps from init to final
-    return std::min(1.0, mu + (1.0 / 5.0));
+    // Simple update with 5 steps from init to final
+    return std::min(1.0, mu + 0.2);
+  } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_10) {
+    // Simple update with 10 steps from init to final
+    return std::min(1.0, mu + 0.1);
   } else {
     throw std::runtime_error("incrementMuInit: requested MuInitIncrementStrategy is not implemented.");
   }
