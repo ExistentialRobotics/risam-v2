@@ -139,28 +139,27 @@ struct DoglegLineSearch {
     result.delta = step;
 
     // search Increase delta
-    bool stay = step < max_step;
-    while (stay) {
+    double eps = std::numeric_limits<double>::epsilon();
+    while (step < max_step - eps) {
       // Update the Step
       if (params.seq_type == SearchSequenceType::GEOMETRIC) {
         // According to a geometric sequence (step_size is multiplier)
-        step *= params.step_size;
+        step = std::min(max_step, step * params.step_size);
       } else if (params.seq_type == SearchSequenceType::ARITHMETIC_FIXED) {
         // According to an arithmetic sequence such that step_size is a fixed step
-        step += params.step_size;
+        step = std::min(max_step, step + params.step_size);
       } else if (params.seq_type == SearchSequenceType::ARITHMETIC_PROP) {
         // According to an arithmetic sequence such that step_size is a proportion of the gn_step
-        step += params.step_size * gn_step;
+        step = std::min(max_step, step + (params.step_size * gn_step));
       }
 
       gtsam::VectorValues dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
       gtsam::Values x_d(x0.retract(dx_d));
       double new_F_error = isam2.residual(x_d);
-      bool update_increased_error = new_F_error > result.f_error;
-      bool step_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficent_decrease_coeff * step);
-      stay = !(step_has_sufficient_decrease && update_increased_error) && step < max_step;
+      bool update_decreased_error = new_F_error < result.f_error;
+      bool update_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficent_decrease_coeff * step);
 
-      if (step_has_sufficient_decrease) {
+      if (update_decreased_error && update_has_sufficient_decrease) {
         result.f_error = new_F_error;
         result.dx_d = dx_d;
         result.delta = step;
