@@ -90,13 +90,13 @@ inline gtsam::VectorValues ComputeDoglegPoint(double delta, const gtsam::VectorV
 /// @brief Struct to encapsulate the DoglegLineSearch Algorithm
 struct DoglegLineSearch {
   /// @brief The type of search to perform
-  enum SearchType { OUTWARD, GOLDEN, GRID };
+  enum SearchType { OUTWARD, ORIGINAL_OUTWARD, GOLDEN, GRID };
 
   /// @brief The Type of search sequence to use for OUTWARD search
   enum SearchSequenceType { ARITHMETIC_FIXED, ARITHMETIC_PROP, GEOMETRIC };
 
   /// @brief The type of bounds to use for OUTWARD search
-  enum SearchBoundsType { FIXED, PROP };
+  enum SearchBoundsType { FIXED, PROP, SCALED };
 
   /// @brief Parameters used for DoglegLineSearch
   struct Parameters {
@@ -112,13 +112,14 @@ struct DoglegLineSearch {
     double wildfire_threshold{1e-3};
   };
 
-  template <class Rd>  // OUTWARD SEARCH IS THE BEST ACCORDING TO EXPERIMENTAL RESULTS
+  template <class Rd>
   static gtsam::DoglegOptimizerImpl::IterationResult OutwardSearch(const Parameters& params,
                                                                    const gtsam::VectorValues& dx_u,
                                                                    const gtsam::VectorValues& dx_n, const Rd& isam2,
                                                                    const gtsam::Values& x0) {
     const double F_init_error = isam2.residual(x0);
     const double gn_step = dx_n.norm();
+    const size_t num_vars = dx_n.size();
 
     double max_step, step;
     if (params.bounds_type == SearchBoundsType::FIXED) {
@@ -130,6 +131,11 @@ struct DoglegLineSearch {
       /// The search bounds (min_step, max_step) are given as proportions of the GN step
       max_step = params.max_delta * gn_step;
       step = params.min_delta * gn_step;
+      step = std::min(step, max_step);  // Edge case min_step > max_step
+    } else if (params.bounds_type == SearchBoundsType::SCALED) {
+      /// The search bounds are scaled by the number of variables in the system
+      max_step = std::min(params.max_delta * num_vars, gn_step);
+      step = std::min(params.min_delta * num_vars, gn_step);
       step = std::min(step, max_step);  // Edge case min_step > max_step
     }
 
@@ -160,6 +166,67 @@ struct DoglegLineSearch {
       bool update_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficent_decrease_coeff * step);
 
       if (update_decreased_error && update_has_sufficient_decrease) {
+        result.f_error = new_F_error;
+        result.dx_d = dx_d;
+        result.delta = step;
+      }
+    }
+
+    return result;
+  }
+
+  template <class Rd>  // OUTWARD SEARCH IS THE BEST ACCORDING TO EXPERIMENTAL RESULTS
+  static gtsam::DoglegOptimizerImpl::IterationResult OriginalOutwardSearch(const Parameters& params,
+                                                                           const gtsam::VectorValues& dx_u,
+                                                                           const gtsam::VectorValues& dx_n,
+                                                                           const Rd& isam2, const gtsam::Values& x0) {
+    const double F_init_error = isam2.residual(x0);
+    const double gn_step = dx_n.norm();
+    const size_t num_vars = dx_n.size();
+
+    double max_step, step;
+    if (params.bounds_type == SearchBoundsType::FIXED) {
+      /// The search bounds (min_step, max_step) are fixed bounds in units of delta
+      max_step = std::min(params.max_delta, gn_step);
+      step = std::min(params.min_delta, gn_step);
+    } else if (params.bounds_type == SearchBoundsType::PROP) {
+      /// The search bounds (min_step, max_step) are given as proportions of the GN step
+      max_step = params.max_delta * gn_step;
+      step = params.min_delta * gn_step;
+    } else if (params.bounds_type == SearchBoundsType::SCALED) {
+      /// The search bounds are scaled by the number of variables in the system
+      max_step = std::min(params.max_delta * num_vars, gn_step);
+      step = std::min(params.min_delta * num_vars, gn_step);
+    }
+
+    gtsam::DoglegOptimizerImpl::IterationResult result;
+    result.dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
+    result.f_error = isam2.residual(x0.retract(result.dx_d));
+    result.delta = step;
+
+    // search Increase delta
+    bool stay = step < max_step;
+    while (stay) {
+      // Update the Step
+      if (params.seq_type == SearchSequenceType::GEOMETRIC) {
+        // According to a geometric sequence (step_size is multiplier)
+        step *= params.step_size;
+      } else if (params.seq_type == SearchSequenceType::ARITHMETIC_FIXED) {
+        // According to an arithmetic sequence such that step_size is a fixed step
+        step += params.step_size;
+      } else if (params.seq_type == SearchSequenceType::ARITHMETIC_PROP) {
+        // According to an arithmetic sequence such that step_size is a proportion of the gn_step
+        step += params.step_size * gn_step;
+      }
+
+      gtsam::VectorValues dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
+      gtsam::Values x_d(x0.retract(dx_d));
+      double new_F_error = isam2.residual(x_d);
+      bool update_increased_error = new_F_error > result.f_error;
+      bool step_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficent_decrease_coeff * step);
+      stay = !(step_has_sufficient_decrease && update_increased_error) && step < max_step;
+
+      if (step_has_sufficient_decrease) {
         result.f_error = new_F_error;
         result.dx_d = dx_d;
         result.delta = step;
@@ -243,6 +310,8 @@ struct DoglegLineSearch {
     switch (params.search_type) {
       case SearchType::OUTWARD:
         return OutwardSearch(params, dx_u, dx_n, isam2, x0);
+      case SearchType::ORIGINAL_OUTWARD:
+        return OriginalOutwardSearch(params, dx_u, dx_n, isam2, x0);
       case SearchType::GOLDEN:
         return GoldenSearch(params, dx_u, dx_n, isam2, x0);
       case SearchType::GRID:
