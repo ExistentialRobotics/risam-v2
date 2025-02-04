@@ -274,15 +274,16 @@ struct DoglegLineSearch {
                                                                 const gtsam::Values& x0) {
     const double gn_step = dx_n.norm();
     const double max_step = std::min(params.max_delta, gn_step);
-    double step = std::min(params.min_delta, gn_step);
-    const double step_increment = ((max_step - step) / params.num_grid_samples) + 1e-6;
+    const double min_step = std::min(params.min_delta, gn_step);
+    const double step_increment = ((max_step - min_step) / params.num_grid_samples);
 
     gtsam::DoglegOptimizerImpl::IterationResult result;
-    result.dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
+    result.dx_d = dogleg_internal::ComputeDoglegPoint(min_step, dx_u, dx_n, false);
     result.f_error = isam2.residual(x0.retract(result.dx_d));
-    result.delta = step;
+    result.delta = min_step;
 
-    while (step <= max_step) {
+    for (size_t i = 1; i <= params.num_grid_samples; i++) {
+      double step = min_step + double(i) * step_increment;
       gtsam::VectorValues dx_d = dogleg_internal::ComputeDoglegPoint(step, dx_u, dx_n, false);
       double error = isam2.residual(x0.retract(dx_d));
       if (error < result.f_error) {
@@ -290,7 +291,6 @@ struct DoglegLineSearch {
         result.f_error = error;
         result.delta = step;
       }
-      step += step_increment;
     }
     return result;
   }
