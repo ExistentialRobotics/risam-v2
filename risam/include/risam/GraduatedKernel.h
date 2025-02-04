@@ -64,7 +64,10 @@ class GraduatedKernel {
   double muInit() const { return mu_init_; }
 
   /// @brief Returns the next value of \mu for this graduated kernel
-  virtual double updateMu(const double &mu, const double &residual, const double &current_mu_init) const = 0;
+  /// @param mu: The current value of mu
+  /// @param residual: The current residual of the factor
+  /// @param update_count: The number of mu updates during this graduated solve 0 = just made convex
+  virtual double updateMu(const double &mu, const double &residual, const size_t &update_count) const = 0;
 
   /// @brief Returns an incremented mu_init, used to decrease the influence of known outliers
   virtual double incrementMuInit(const double &mu_init) const = 0;
@@ -86,7 +89,19 @@ class SIGKernel : public GraduatedKernel {
   typedef boost::shared_ptr<SIGKernel> shared_ptr;
 
   /// @brief Strategies for updating Mu between GNC iterations of riSAM
-  enum class MuUpdateStrategy { MCGANN_2023, SIMPLE_HUBER, KANG_2023, THIRDS, FOURTHS, ASYM_FOURTHS, NONCONVEX };
+  enum class MuUpdateStrategy {
+    MCGANN_2023,      // Geometric Series:  mu[t+1] = mu[t] + (mu[t] + 0.1) * 1.2
+    SIMPLE_HUBER,     // Fixed Pattern [mu_init, 0.5, 1.0]
+    KANG_CODE_2023,   // Sequence: [mu_init, mu*, 1.0] with early outlier rejection
+    KANG_PAPER_2023,  // Sequence: [mu_init, mu*, 1.0] (no early outlier rejection was presented in paper)
+    ONESTEP,          // Jump to mu=1.0 after initial convex step
+    HALVES,           // Arithmetic Series: mu[t+1] = mu[t] + (1/2)
+    THIRDS,           // Arithmetic Series: mu[t+1] = mu[t] + (1/3)
+    FOURTHS,          // Arithmetic Series: mu[t+1] = mu[t] + (1/4)
+    ASYM_FOURTHS,     // Conditional Arithmetic Series: mu[t+1] = mu[t] + 0.5 if (t==0) else mu[t] + 0.25
+    NONCONVEX,        // Conditional Arithmetic Series: mu[t+1] = mu[t] + 0.7 if (t==0) else mu[t] + 0.2
+    STABLE  // Conditional Arithmetic Series: mu[t+1] = mu[t] + 0.5 if (t==0), mu[t] + 0.4 if (t==1), else mu[t] + 0.05
+  };
   /// @brief Strategies for update Mu_init after convergence
   enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4, EQUAL_5, EQUAL_10 };
 
@@ -162,7 +177,7 @@ class SIGKernel : public GraduatedKernel {
  public:
   double error(const double &residual, const double &mu) const override;
   double weight(const double &residual, const double &mu) const override;
-  double updateMu(const double &mu, const double &residual, const double &current_mu_init) const override;
+  double updateMu(const double &mu, const double &residual, const size_t &update_count) const override;
   double incrementMuInit(const double &mu) const override;
   double incrementMuInitInv(const double &mu) const override;
   bool isMuConverged(const double &mu) const override;

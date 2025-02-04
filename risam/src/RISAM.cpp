@@ -75,6 +75,9 @@ RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_f
   // Convexify involved factors
   std::set<gtsam::FactorIndex> convex_factors =
       convexifyInvolvedFactors(new_factors, new_theta, extra_gnc_involved_keys, initial_update_params, update_result);
+  /// Setup a container to count the number of times mu is updated for each convex factor
+  std::map<gtsam::FactorIndex, size_t> mu_update_count;
+  for (auto& fidx : convex_factors) mu_update_count[fidx] = 0;
 
   // Run the initial update to add new factors, after this the iSAM2 factors/var_index will match the risam copies
   update_result.isam2_result = solver_->update(new_factors, new_theta, initial_update_params);
@@ -91,8 +94,9 @@ RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_f
     for (gtsam::FactorIndex fidx : remaining_convex_factors) {
       auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
       *(mu_[fidx]) =
-          grad_factor->kernel()->updateMu(*(mu_[fidx]), grad_factor->residual(current_est), *(mu_inits_[fidx]));
+          grad_factor->kernel()->updateMu(*(mu_[fidx]), grad_factor->residual(current_est), mu_update_count[fidx]);
       convexKeys.insert(convexKeys.end(), factors_.at(fidx)->begin(), factors_.at(fidx)->end());
+      mu_update_count[fidx]++;
     }
 
     // Run the Update, re-eliminating the subproblem defined at this time-step
