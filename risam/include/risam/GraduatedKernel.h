@@ -2,6 +2,11 @@
  * That is a robust kernel \rho(r_i, \mu) that varies from highly convex (quadratic) when \mu = \mu_{init} to non-convex
  * (robust cost) as \mu trends towards \mu_{final}
  *
+ *
+ * Citations:
+ * [2] - W. Kang et al. "Efficient Graduated Non-Convexity for Pose Graph Optimization", International Conference on
+ * Control, Automation and Systems (ICCAS), 2024
+ *
  *  @author Dan McGann
  *  @date Mar 2022
  */
@@ -10,7 +15,7 @@
 #include <gtsam/base/Matrix.h>
 
 #include <boost/math/distributions/chi_squared.hpp>
-#include <iostream>
+#include <optional>
 
 namespace risam {
 class GraduatedKernel {
@@ -92,8 +97,8 @@ class SIGKernel : public GraduatedKernel {
   enum class MuUpdateStrategy {
     MCGANN_2023,      // Geometric Series:  mu[t+1] = mu[t] + (mu[t] + 0.1) * 1.2
     SIMPLE_HUBER,     // Fixed Pattern [mu_init, 0.5, 1.0]
-    KANG_CODE_2023,   // Sequence: [mu_init, mu*, 1.0] with early outlier rejection
-    KANG_PAPER_2023,  // Sequence: [mu_init, mu*, 1.0] (no early outlier rejection was presented in paper)
+    KANG_CODE_2023,   // Sequence: [mu_init, mu*, 1.0] with early outlier rejection for r > kang_residual_threshold [2]
+    KANG_PAPER_2023,  // Sequence: [mu_init, mu*, 1.0] (no early outlier rejection was presented in paper) [2]
     ONESTEP,          // Jump to mu=1.0 after initial convex step
     HALVES,           // Arithmetic Series: mu[t+1] = mu[t] + (1/2)
     THIRDS,           // Arithmetic Series: mu[t+1] = mu[t] + (1/3)
@@ -106,45 +111,26 @@ class SIGKernel : public GraduatedKernel {
   enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4, EQUAL_5, EQUAL_10 };
 
   struct Parameters {
-    /// @brief The Chi^2 thresh used to compute the shape parameter.
-    /// We expect outliers to have error greater than the inverse cdf of this value
-    double chi2_thresh{0.95};
-    /// @brief The influence threshold used to compute the shape parameter
-    /// We want outliers to exert influence (kernel derivative) less than this value
-    double influence_thresh{0.1};
-    /// @brief The Degrees of freedom for the Chi^2 distribution
-    size_t dof{3};
     /// @brief The shape parameter of the GM kernel.
-    /// Computed such that residuals greater than Chi^2 thresh have "influence" or d/dr(\rho(r^2)) < influence_thresh
-    double shape_param{2.30425899509};  // For 0.95 Chi^2 thresh 0.1 influence thresh and 3 dof
+    double shape_param{1};
     /// @brief The update strategy to use for mu updates
     MuUpdateStrategy mu_update_strat{MuUpdateStrategy::MCGANN_2023};
     /// @brief The update strategy to use for mu_init increments
     MuInitIncrementStrategy mu_init_inc_strat{MuInitIncrementStrategy::MCGANN_2023};
-    /// @brief User specified mu_init.
-    /// This will change the first mu_init used by risam, but mu_init updates can adjust to the absolute mu_init of 0.0
-    double initial_mu_init{0.0};
+
+    /// @brief The residual threshold use to skip to mu=1.0 in the provided for [2]
+    /// Required only if mu_update_strat == KANG_CODE_2023
+    std::optional<double> kang_residual_threshold{std::nullopt};
 
     /// @brief Default Constructor
     explicit Parameters() = default;
     /// @brief Parameterized Constructor
-    Parameters(double chi2_thresh, double influence_thresh, size_t dof, MuUpdateStrategy mu_update_strat,
-               MuInitIncrementStrategy mu_init_inc_strat, double initial_mu_init)
-        : chi2_thresh(chi2_thresh),
-          influence_thresh(influence_thresh),
-          dof(dof),
+    Parameters(double shape_param, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat,
+               std::optional<double> kang_residual_threshold = std::nullopt)
+        : shape_param(shape_param),
           mu_update_strat(mu_update_strat),
           mu_init_inc_strat(mu_init_inc_strat),
-          initial_mu_init(initial_mu_init) {
-      // Compute the shape param such that anything with residual greater than that defined by the chi2 thresh has an
-      // influence (derivative) less than the influence threshold
-      const double outlier_residual_thresh =
-          boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_thresh);
-      const double t1 = std::sqrt(2 * influence_thresh * std::pow(outlier_residual_thresh, 5));
-      const double t2 = influence_thresh * std::pow(outlier_residual_thresh, 2);
-      const double t3 = influence_thresh - 2 * outlier_residual_thresh;
-      this->shape_param = std::sqrt(-((t1 + t2) / t3));
-    }
+          kang_residual_threshold(kang_residual_threshold) {}
     /// @brief Static Constructor to work around GCC Bug
     static Parameters Default() { return Parameters(); };
   };
@@ -156,31 +142,44 @@ class SIGKernel : public GraduatedKernel {
   /** @brief Params Constructor
    * @param params: The parameters to configure the kernel
    */
-  SIGKernel(const Parameters params = Parameters::Default())
-      : GraduatedKernel(params.initial_mu_init, 1.0), params_(params) {};
+  SIGKernel(const Parameters params = Parameters::Default()) : GraduatedKernel(0.0, 1.0), params_(params) {};
 
   /** @brief Individual Parameter Constructor
-   * @param chi2_thresh: Chi^2 thresh above which we expect outliers
-   * @param influence_thresh: The max influence of an outlier
-   * @param dof: The degrees of freedom for the Chi^2 distribution
+   * @param shape_param: The shape parameter for the kernel
    * @param mu_update_strat: The update strategy to use for mu updates
    * @param mu_init_inc_strat: The update strategy to use for mu_init increments
-   * @param initial_mu_init: The initial mu_init to use (this can be changed if incremented)
    */
-  SIGKernel(double chi2_thresh, double influence_threshold, size_t dof, MuUpdateStrategy mu_update_strat,
-            MuInitIncrementStrategy mu_init_inc_strat, double initial_mu_init)
-      : GraduatedKernel(initial_mu_init, 1.0),
-        params_(
-            Parameters(chi2_thresh, influence_threshold, dof, mu_update_strat, mu_init_inc_strat, initial_mu_init)) {};
+  SIGKernel(double shape_param, MuUpdateStrategy mu_update_strat, MuInitIncrementStrategy mu_init_inc_strat,
+            std::optional<double> kang_residual_threshold = std::nullopt)
+      : GraduatedKernel(0.0, 1.0),
+        params_(Parameters(shape_param, mu_update_strat, mu_init_inc_strat, kang_residual_threshold)) {};
 
   /** Interface **/
  public:
+  /// @brief @see GraduatedKernel
   double error(const double &residual, const double &mu) const override;
+  /// @brief @see GraduatedKernel
   double weight(const double &residual, const double &mu) const override;
+  /// @brief @see GraduatedKernel
   double updateMu(const double &mu, const double &residual, const size_t &update_count) const override;
+  /// @brief @see GraduatedKernel
   double incrementMuInit(const double &mu) const override;
+  /// @brief @see GraduatedKernel
   double incrementMuInitInv(const double &mu) const override;
+  /// @brief @see GraduatedKernel
   bool isMuConverged(const double &mu) const override;
+
+  /** @brief Computes a shape param based on an an influence threshold for outliers
+   * Computes a shape param such that an outlier (any measurement with residual equal to or greater than the
+   * chi2_outlier_threshold) will have an "influence" (derivative of kernel at mu=1) less than or equal to the
+   * influence_threshold: d/dr(\rho(r^2)) < influence_thresh
+   * @param influence_thresh - The max influence permited by an outlier
+   * @param dof - The degrees of freedom of the corresponding measurement (use for chi2)
+   * @param chi2_outlier_thresh - The threshold for outlier (i.e. 0.95 = any measurement with residual greater than 95%
+   * of expected measurements is an outlier)
+   * @returns The shape param such that outliers will have inf <= influence_thresh
+   */
+  static double shapeParamFromInfThresh(double influence_thresh, size_t dof, double chi2_outlier_thresh);
 
   /** HELPERS **/
  protected:

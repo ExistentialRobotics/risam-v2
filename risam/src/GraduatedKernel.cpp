@@ -30,9 +30,11 @@ double SIGKernel::updateMu(const double &mu, const double &residual, const size_
     return mu < 0.5 ? 0.5 : 1.0;
   } else if (params_.mu_update_strat == MuUpdateStrategy::KANG_CODE_2023) {
     // 3 Step process [mu_init, mu*, 1] where mu* is the inflection point for the current residual
-    double upper_bound =
-        boost::math::quantile(boost::math::chi_squared_distribution<double>(params_.dof), params_.chi2_thresh);
-    if (update_count == 0 && residual > params_.shape_param / std::sqrt(3) && residual < upper_bound) {
+    if (!params_.kang_residual_threshold) {
+      throw std::runtime_error("mu_update_strat == KANG_CODE_2023 but no kang_residual_threshold provided in params");
+    }
+    if (update_count == 0 && residual > params_.shape_param / std::sqrt(3) &&
+        residual < (*params_.kang_residual_threshold)) {
       double mu_inflection = bisectionMuSearch(
           [residual, this](double new_mu) { return secondDerivative(residual, new_mu); }, 0.5, 1.0, 1e-9);
       // If the inflection point is less than the current mu_init skip to mu_final
@@ -133,6 +135,17 @@ double SIGKernel::incrementMuInitInv(const double &mu) const {
 
 /*********************************************************************************************************************/
 bool SIGKernel::isMuConverged(const double &mu) const { return mu >= convergence_thresh_; }
+
+/*********************************************************************************************************************/
+static double shapeParamFromInfThresh(double influence_thresh, size_t dof, double chi2_outlier_thresh) {
+  const double outlier_residual_thresh =
+      boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_outlier_thresh);
+  // Equation from taking derivative of SIGKernel setting equal to influence_thresh and solving for mu=1
+  const double t1 = std::sqrt(2 * influence_thresh * std::pow(outlier_residual_thresh, 5));
+  const double t2 = influence_thresh * std::pow(outlier_residual_thresh, 2);
+  const double t3 = influence_thresh - 2 * outlier_residual_thresh;
+  return std::sqrt(-((t1 + t2) / t3));
+}
 
 /*********************************************************************************************************************/
 double SIGKernel::secondDerivative(const double &r, const double &mu) const {

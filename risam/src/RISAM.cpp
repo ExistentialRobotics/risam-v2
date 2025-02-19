@@ -133,7 +133,7 @@ void RISAM::forceSetLinearization(const gtsam::Key& key, const gtsam::Value& val
 }
 
 /*********************************************************************************************************************/
-std::set<size_t> RISAM::getOutliers() {
+std::set<size_t> RISAM::getOutliers(double chi2_outlier_thresh) {
   std::set<size_t> outlier_factors;
   gtsam::Values current_est = solver_->calculateEstimate();
 
@@ -141,9 +141,8 @@ std::set<size_t> RISAM::getOutliers() {
     gtsam::NonlinearFactor::shared_ptr nlf_ptr = factors_.at(i);
     GraduatedFactor::shared_ptr grad_ptr = boost::dynamic_pointer_cast<GraduatedFactor>(nlf_ptr);
     if (grad_ptr) {
-      SIGKernel::shared_ptr kernel_ptr = boost::dynamic_pointer_cast<SIGKernel>(grad_ptr->kernel());
       auto dist = boost::math::chi_squared_distribution<double>(nlf_ptr->dim());
-      const double thresh = boost::math::quantile(dist, kernel_ptr->params_.chi2_thresh);
+      const double thresh = boost::math::quantile(dist, chi2_outlier_thresh);
       const double residual = grad_ptr->residual(current_est);
       if (residual > thresh) outlier_factors.insert(i);
     }

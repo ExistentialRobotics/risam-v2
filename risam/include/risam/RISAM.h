@@ -139,12 +139,12 @@ class RISAM {
   void forceSetLinearization(const gtsam::Key& key, const gtsam::Value& value);
 
   /** @brief Returns the set of measurements (identified by their factor index) that have been deems outliers.
-   * RISAM identifies outliers by any measurement who's residual exceeds the kernel shape parameter of the graduated
-   * factor.
+   * riSAM defines a measurement as an outlier if its current residual is greater than the chi2_threshold provided
+   * @param chi2_outlier_thresh - The chi2 threshold used to define outliers
    * WARN: Potentially slow since we iterate over all factors
    * @returns The set of factors that are considered outliers by the RISAM algorithm.
    */
-  std::set<size_t> getOutliers();
+  std::set<size_t> getOutliers(double chi2_outlier_thresh);
 
   /** HELPERS **/
  protected:
