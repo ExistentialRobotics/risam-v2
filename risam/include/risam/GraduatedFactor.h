@@ -56,6 +56,9 @@ class GraduatedFactor {
   /// @brief Updates the Kernel of this Graduated Factor
   /// WARN: Resets mu_ to the mu_init of the kernel
   void updateKernel(const GraduatedKernel::shared_ptr& new_kernel);
+
+  /// @brief Copies this factor as an instance of its base type without the graduated kernel
+  virtual gtsam::NonlinearFactor::shared_ptr cloneUngraduated() const = 0;
 };
 
 template <class FACTOR_TYPE>
@@ -130,9 +133,13 @@ class GenericGraduatedFactor : public FACTOR_TYPE, public GraduatedFactor {
     return sqrt(2.0 * FACTOR_TYPE::error(current_estimate));
   }
 
+  /* ************************************************************************* */
   double robustResidual(const gtsam::Values& current_estimate) const override {
     return kernel_->error(residual(current_estimate), *mu_);
   }
+
+  /* ************************************************************************* */
+  gtsam::NonlinearFactor::shared_ptr cloneUngraduated() const override { return FACTOR_TYPE::clone(); }
 };
 
 /** HELPERS **/
