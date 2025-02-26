@@ -130,16 +130,16 @@ double SIGKernel::incrementMuInitInv(const double &mu) const {
     return std::max(0.0, mu - (1.0 / 4.0));
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_5) {
     // Simple update with 5 steps from init to final
-    return std::max(1.0, mu - 0.2);
+    return std::max(0.0, mu - 0.2);
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_10) {
     // Simple update with 10 steps from init to final
-    return std::max(1.0, mu - 0.1);
+    return std::max(0.0, mu - 0.1);
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_20) {
     // Simple update with 20 steps from init to final
-    return std::max(1.0, mu - 0.05);
+    return std::max(0.0, mu - 0.05);
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_50) {
     // Simple update with 50 steps from init to final
-    return std::max(1.0, mu - 0.02);
+    return std::max(0.0, mu - 0.02);
   } else {
     throw std::runtime_error("incrementMuInitInv: requested MuInitIncrementStrategy is not implemented.");
   }
