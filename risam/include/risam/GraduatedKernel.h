@@ -108,7 +108,7 @@ class SIGKernel : public GraduatedKernel {
     STABLE  // Conditional Arithmetic Series: mu[t+1] = mu[t] + 0.5 if (t==0), mu[t] + 0.4 if (t==1), else mu[t] + 0.05
   };
   /// @brief Strategies for update Mu_init after convergence
-  enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4, EQUAL_5, EQUAL_10 };
+  enum class MuInitIncrementStrategy { MCGANN_2023, EQUAL_3, EQUAL_4, EQUAL_5, EQUAL_10, EQUAL_20, EQUAL_50 };
 
   struct Parameters {
     /// @brief The shape parameter of the GM kernel.

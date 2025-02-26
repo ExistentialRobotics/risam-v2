@@ -106,6 +106,12 @@ double SIGKernel::incrementMuInit(const double &mu) const {
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_10) {
     // Simple update with 10 steps from init to final
     return std::min(1.0, mu + 0.1);
+  } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_20) {
+    // Simple update with 20 steps from init to final
+    return std::min(1.0, mu + 0.05);
+  } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_50) {
+    // Simple update with 50 steps from init to final
+    return std::min(1.0, mu + 0.02);
   } else {
     throw std::runtime_error("incrementMuInit: requested MuInitIncrementStrategy is not implemented.");
   }
@@ -128,6 +134,12 @@ double SIGKernel::incrementMuInitInv(const double &mu) const {
   } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_10) {
     // Simple update with 10 steps from init to final
     return std::max(1.0, mu - 0.1);
+  } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_20) {
+    // Simple update with 20 steps from init to final
+    return std::max(1.0, mu - 0.05);
+  } else if (params_.mu_init_inc_strat == MuInitIncrementStrategy::EQUAL_50) {
+    // Simple update with 50 steps from init to final
+    return std::max(1.0, mu - 0.02);
   } else {
     throw std::runtime_error("incrementMuInitInv: requested MuInitIncrementStrategy is not implemented.");
   }
