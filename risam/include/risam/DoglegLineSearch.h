@@ -7,12 +7,12 @@ namespace risam {
 namespace dogleg_internal {
 /** There is currently a bug in GTSAM with the implementation of gtsam::DoglegOptimizerImpl::ComputeDoglegPoint.
  * The details of this bug are outlined in the following github issue: https://github.com/borglab/gtsam/issues/1861
- * A quick summary is that ComputeBlend is not save to use when the delta is equal to the magnitude of the Gauss
+ * A quick summary is that ComputeBlend is not safe to use when the delta is equal to the magnitude of the Gauss
  * Newton Step. Since we need this functionality for Dogleg Line Search we provide a fixed version of the relevant
  * section of GTSAM code.
  *
  * When The bug is fixed in gtsam the contents of this namespace can be removed and the calls below to
- * dogleg_internal::ComputeDoglegPoint can be replaced with calls to the GTSAM vetsion of this function
+ * dogleg_internal::ComputeDoglegPoint can be replaced with calls to the GTSAM version of this function
  *
  * NOTE: The below are adapted from the GTSAM code base, see their LICENSE below:
  *  * GTSAM Copyright 2010, Georgia Tech Research Corporation,
@@ -104,11 +104,11 @@ struct DoglegLineSearch {
     SearchSequenceType seq_type{GEOMETRIC};  // The search sequence type to use
     SearchBoundsType bounds_type{FIXED};     // The bounds type to use
 
-    double min_delta{1.0};                  // Minimum allowed small delta
-    double max_delta{50};                   // Maximum allowed delta
-    double step_size{1.5};                  // Increase of trust region for outward steps
-    double sufficent_decrease_coeff{1e-4};  // Coefficient for sufficient decrease check
-    double num_grid_samples{100};           // Number of samples to use for grid search
+    double min_delta{1.0};                   // Minimum allowed small delta
+    double max_delta{50};                    // Maximum allowed delta
+    double step_size{1.5};                   // Increase of trust region for outward steps
+    double sufficient_decrease_coeff{1e-4};  // Coefficient for sufficient decrease check
+    double num_grid_samples{100};            // Number of samples to use for grid search
     double wildfire_threshold{1e-3};
   };
 
@@ -163,7 +163,7 @@ struct DoglegLineSearch {
       gtsam::Values x_d(x0.retract(dx_d));
       double new_F_error = isam2.residual(x_d);
       bool update_decreased_error = new_F_error < result.f_error;
-      bool update_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficent_decrease_coeff * step);
+      bool update_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficient_decrease_coeff * step);
 
       if (update_decreased_error && update_has_sufficient_decrease) {
         result.f_error = new_F_error;
@@ -223,7 +223,7 @@ struct DoglegLineSearch {
       gtsam::Values x_d(x0.retract(dx_d));
       double new_F_error = isam2.residual(x_d);
       bool update_increased_error = new_F_error > result.f_error;
-      bool step_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficent_decrease_coeff * step);
+      bool step_has_sufficient_decrease = new_F_error < (F_init_error - params.sufficient_decrease_coeff * step);
       stay = !(step_has_sufficient_decrease && update_increased_error) && step < max_step;
 
       if (step_has_sufficient_decrease) {

@@ -7,16 +7,16 @@
  * using iSAM2's internal logic.
  *
  * Explanation: iSAM2 will internally run back-substitution only when needed, and potentially multiple times
- * depending on which functions are called. Because Dog-leg Line Search has a min step this can cause issues. We
+ * depending on which functions are called. Because Dogleg Line Search has a min step this can cause issues. We
  * therefore un-wire the existing behavior and expose running back substitution via `runBackSubstitution`. This gives us
  * more fine-grained control over when back-substitution is run which is necessary for riSAM to run as expected.
  *
- * EXTENTIONS:
+ * EXTENSIONS:
  * Additionally we extend the exposed functionality of iSAM2 to permit:
  * - Traversing over the top of the bayes tree affected by an update
  * - Identifying when iSAM2 will preform a batch update
  * - Computing the system residual
- * - Optimizing using Additional algorithms like Dog-leg Line Search and D-iSAM2
+ * - Optimizing using additional algorithms like Dogleg Line Search
  */
 #include <gtsam/nonlinear/ISAM2.h>
 #include <risam/DoglegLineSearch.h>
@@ -70,7 +70,7 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
   /** @brief Computes the residual of the non-linear system
    * In GTSAM `error` is defined as $0.5 ||h(x) - z||_\Sigma^2$.
    * This function returns the "residual" defined as $r = ||h(z) - z||_\Sigma$ for normal factors and $\rho(r)$ for
-   * robust factors which is used by the Dog-Leg Line Search algorithm.
+   * robust factors which is used by the Dogleg Line Search algorithm.
    * @param values: The values at which to evaluate the non-linear residual.
    */
   double residual(const gtsam::Values& values) const;
@@ -98,7 +98,7 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
 
   /** HELPERS **/
  protected:
-  /** @brief Internal helper to run the extended optimization methods (Dog-leg Line Search and D-iSAM2).
+  /** @brief Internal helper to run the extended optimization methods (Dogleg Line Search).
    * Called only by runBackSubstitution.
    * @param force_full_solve: If true updates all variables in the system
    */
