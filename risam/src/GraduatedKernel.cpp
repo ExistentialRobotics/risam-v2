@@ -40,9 +40,9 @@ double SIGKernel::updateMu(const double &mu, const double &residual, const size_
       // If the inflection point is less than the current mu_init skip to mu_final
       return mu_inflection <= mu ? 1.0 : mu_inflection;
     } else {
-      // If mu > mu_init then we have already run the mu* update, so return 1.0
+      // If update_count > 0 then we have already run the mu* update, so return 1.0
       // If r < c/sqrt(3) then the result will be > 1.0 so skip search and return 1.0
-      // If r > X(0.9) after the convex iter then this measurement is most definitely an outlier so go to 1.0
+      // If r > kang_residual_threshold after the convex iter then this measurement is most def an outlier so go to 1.0
       // Note: This final condition is present in the code, but not in the paper by Kang et al.
       return 1.0;
     }
@@ -54,8 +54,8 @@ double SIGKernel::updateMu(const double &mu, const double &residual, const size_
       // If the inflection point is less than the current mu_init skip to mu_final
       return mu_inflection <= mu ? 1.0 : mu_inflection;
     } else {
-      // If mu > mu_init then we have already run the mu* update, so return 1.0
-      // If r < c/sqrt(3) then the result will be > 1.0 so skip newtons and return 1.0
+      // If update_count > 0 then we have already run the mu* update, so return 1.0
+      // If r < c/sqrt(3) then the result will be > 1.0 so skip search and return 1.0
       return 1.0;
     }
   } else if (params_.mu_update_strat == MuUpdateStrategy::ONESTEP) {
@@ -149,7 +149,7 @@ double SIGKernel::incrementMuInitInv(const double &mu) const {
 bool SIGKernel::isMuConverged(const double &mu) const { return mu >= convergence_thresh_; }
 
 /*********************************************************************************************************************/
-static double shapeParamFromInfThresh(double influence_thresh, size_t dof, double chi2_outlier_thresh) {
+double SIGKernel::shapeParamFromInfThresh(double influence_thresh, size_t dof, double chi2_outlier_thresh) {
   const double outlier_residual_thresh =
       boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_outlier_thresh);
   // Equation from taking derivative of SIGKernel setting equal to influence_thresh and solving for mu=1
@@ -157,6 +157,11 @@ static double shapeParamFromInfThresh(double influence_thresh, size_t dof, doubl
   const double t2 = influence_thresh * std::pow(outlier_residual_thresh, 2);
   const double t3 = influence_thresh - 2 * outlier_residual_thresh;
   return std::sqrt(-((t1 + t2) / t3));
+}
+
+/*********************************************************************************************************************/
+double SIGKernel::shapeParamFromChi2(size_t dof, double chi2_threshold) {
+  return boost::math::quantile(boost::math::chi_squared_distribution<double>(dof), chi2_threshold);
 }
 
 /*********************************************************************************************************************/

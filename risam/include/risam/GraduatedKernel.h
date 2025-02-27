@@ -181,6 +181,14 @@ class SIGKernel : public GraduatedKernel {
    */
   static double shapeParamFromInfThresh(double influence_thresh, size_t dof, double chi2_outlier_thresh);
 
+  /** @brief Computes a shape param based on dimensionality and a chi2_threshold
+   * Computes a shape param c = chi2.inv_cdf(dof, thresh)
+   * @param dof - The degrees of freedom of the corresponding measurement
+   * @param chi2_threshold - The the threshold at which to compute the shape param value
+   * @returns The shape param that scales based on dimensionality of the measurement
+   */
+  static double shapeParamFromChi2(size_t dof, double chi2_threshold);
+
   /** HELPERS **/
  protected:
   /// @brief Second derivative of the SIG Kernel wrt r
