@@ -102,13 +102,13 @@ struct DoglegLineSearch {
   struct Parameters {
     SearchType search_type{OUTWARD};         // The search type to perform
     SearchSequenceType seq_type{GEOMETRIC};  // The search sequence type to use
-    SearchBoundsType bounds_type{FIXED};     // The bounds type to use
+    SearchBoundsType bounds_type{SCALED};     // The bounds type to use
 
-    double min_delta{1.0};                   // Minimum allowed small delta
-    double max_delta{50};                    // Maximum allowed delta
+    double min_delta{0.02};                   // Minimum allowed small delta
+    double max_delta{0.5};                    // Maximum allowed delta
     double step_size{1.5};                   // Increase of trust region for outward steps
     double sufficient_decrease_coeff{1e-4};  // Coefficient for sufficient decrease check
-    double num_grid_samples{100};            // Number of samples to use for grid search
+    double num_grid_samples{10};            // Number of samples to use for grid search
     double wildfire_threshold{1e-3};
   };
 

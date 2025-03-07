@@ -31,7 +31,7 @@ class RISAM {
     // See RISAM::IncrementMuInit for details
     bool increment_outlier_mu{true};
     /// @brief Increment mu_init if chi^2 > upper bound
-    double outlier_mu_chisq_upper_bound{0.9};
+    double outlier_mu_chisq_upper_bound{0.95};
     /// @brief  Decrement mu_init if chi^2 < lower bound
     double outlier_mu_chisq_lower_bound{0.25};
     /// @brief Average variable delta.norm() threshold used to identify variable convergence
