@@ -21,7 +21,7 @@ namespace risam {
 class GraduatedKernel {
   /** TYPES **/
  public:
-  typedef boost::shared_ptr<GraduatedKernel> shared_ptr;
+  typedef std::shared_ptr<GraduatedKernel> shared_ptr;
 
   /** FIELDS **/
  protected:
@@ -91,7 +91,7 @@ class SIGKernel : public GraduatedKernel {
   /** TYPES **/
  public:
   /// @brief Shortcut for shared pointer
-  typedef boost::shared_ptr<SIGKernel> shared_ptr;
+  typedef std::shared_ptr<SIGKernel> shared_ptr;
 
   /// @brief Strategies for updating Mu between GNC iterations of riSAM
   enum class MuUpdateStrategy {

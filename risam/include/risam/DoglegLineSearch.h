@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <algorithm>
+#include <limits>
+
 namespace risam {
 namespace dogleg_internal {
 /** There is currently a bug in GTSAM with the implementation of gtsam::DoglegOptimizerImpl::ComputeDoglegPoint.
@@ -34,7 +37,10 @@ inline gtsam::VectorValues ComputeBlend(double delta, const gtsam::VectorValues&
   const double a = uu - 2. * un + nn;
   const double b = 2. * (un - uu);
   const double c = uu - delta * delta;
-  double sqrt_b_m4ac = std::sqrt(b * b - 4 * a * c);
+  // OREN: the two steps coincide (a graph of two poses does it), so every blend is the Newton step; the
+  // quadratic below would divide by a = 0
+  if (a <= std::numeric_limits<double>::epsilon() * (uu + nn)) return x_n;
+  double sqrt_b_m4ac = std::sqrt(std::max(0.0, b * b - 4 * a * c));
 
   // Compute blending parameter
   double tau1 = (-b + sqrt_b_m4ac) / (2. * a);

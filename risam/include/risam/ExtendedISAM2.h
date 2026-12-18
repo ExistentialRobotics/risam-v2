@@ -78,7 +78,7 @@ class ExtendedISAM2 : public gtsam::ISAM2 {
   /** @brief Computes the residual of the non-linear system
    * @param delta: The delta relative to the current linearization point at which to evaluate the residual
    */
-  double residual(const boost::optional<gtsam::VectorValues>& delta = boost::none) const;
+  double residual(const std::optional<gtsam::VectorValues>& delta = std::nullopt) const;
 
   /** @brief Runs partial back substitution for the current system.
    * This function replaces the behavior of iSAM2::updateDelta but gives the user control over when it is called.

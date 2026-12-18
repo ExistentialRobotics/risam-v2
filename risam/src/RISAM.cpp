@@ -18,11 +18,11 @@ namespace risam {
 
 /*********************************************************************************************************************/
 RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                  const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                                  const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
                                   const gtsam::FactorIndices& remove_factor_indices,
-                                  const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys,
-                                  const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys,
-                                  const boost::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys,
+                                  const std::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys,
+                                  const std::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys,
+                                  const std::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys,
                                   bool force_relinearize) {
   gtsam::ISAM2UpdateParams update_params;
   update_params.removeFactorIndices = remove_factor_indices;
@@ -35,12 +35,12 @@ RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors
 
 /*********************************************************************************************************************/
 RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                  const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                                  const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
                                   const gtsam::ISAM2UpdateParams& update_params) {
   // Determine if the update includes any graduated factors (i.e. potential outliers)
   bool update_includes_potential_outliers = false;
   for (auto& factor : new_factors) {
-    auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factor);
+    auto grad_factor = std::dynamic_pointer_cast<GraduatedFactor>(factor);
     if (grad_factor) update_includes_potential_outliers = true;
   }
 
@@ -64,10 +64,20 @@ RISAM::UpdateResult RISAM::update(const gtsam::NonlinearFactorGraph& new_factors
 
 /*********************************************************************************************************************/
 RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                                        const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                                        const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
                                         const gtsam::ISAM2UpdateParams& update_params) {
   // Setup the result structure
   UpdateResult update_result;
+
+  // OREN (never_worse_chisq): the cost of refusing the new factors, and the solver to go back to
+  std::unique_ptr<ExtendedISAM2> solver_before;
+  double cost_before = 0;
+  if (params_.never_worse_chisq) {
+    gtsam::Values before = solver_->calculateEstimate();
+    before.insert(new_theta);
+    cost_before = truncatedCost(before);
+    solver_before = std::make_unique<ExtendedISAM2>(*solver_);
+  }
 
   // Create params for the initial update, note these may be modified by convexifyInvolvedFactors
   gtsam::ISAM2UpdateParams initial_update_params = update_params;
@@ -92,7 +102,7 @@ RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_f
     // Update mu for all convex factors and get the convex keys
     gtsam::FastList<gtsam::Key> convexKeys;
     for (gtsam::FactorIndex fidx : remaining_convex_factors) {
-      auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
+      auto grad_factor = std::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
       *(mu_[fidx]) =
           grad_factor->kernel()->updateMu(*(mu_[fidx]), grad_factor->residual(current_est), mu_update_count[fidx]);
       convexKeys.insert(convexKeys.end(), factors_.at(fidx)->begin(), factors_.at(fidx)->end());
@@ -109,7 +119,7 @@ RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_f
     // Update set of convex Factors
     gtsam::FactorIndices new_remaining_convex_factors;
     for (gtsam::FactorIndex fidx : remaining_convex_factors) {
-      auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
+      auto grad_factor = std::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
       if (!grad_factor->kernel()->isMuConverged(*(mu_[fidx]))) new_remaining_convex_factors.push_back(fidx);
     }
     remaining_convex_factors = new_remaining_convex_factors;
@@ -121,7 +131,46 @@ RISAM::UpdateResult RISAM::updateRobust(const gtsam::NonlinearFactorGraph& new_f
     solver_->runBackSubstitution();
   }
 
+  if (params_.never_worse_chisq) {
+    // One step a value of mu leaves the estimate short of the minimum: iterate until the cost stops falling
+    double cost = truncatedCost(solver_->calculateEstimate());
+    for (size_t i = 0; i < 20; i++) {
+      solver_->update(gtsam::NonlinearFactorGraph(), gtsam::Values(), gtsam::ISAM2UpdateParams());
+      solver_->runBackSubstitution();
+      const double next = truncatedCost(solver_->calculateEstimate());
+      const bool still = std::abs(next - cost) < 1e-3 * cost + 1e-3;
+      cost = next;
+      if (still) break;
+    }
+    if (cost > cost_before * (1 + 1e-6) + 1e-6) {
+      // Worse than refusing the new factors: back to the solver as it was, with them non-convex
+      for (auto fidx : convex_factors) *(mu_[fidx]) = 1.0;
+      solver_ = std::move(solver_before);
+      update_result.isam2_result = solver_->update(new_factors, new_theta, update_params);
+      solver_->runBackSubstitution();
+      solver_->update(gtsam::NonlinearFactorGraph(), gtsam::Values(), gtsam::ISAM2UpdateParams());
+      solver_->runBackSubstitution();
+    }
+  }
+
   return update_result;
+}
+
+/*********************************************************************************************************************/
+double RISAM::truncatedCost(const gtsam::Values& values) const {
+  double cost = 0;
+  for (const auto& factor : factors_) {
+    if (!factor) continue;  // a removed factor leaves a null
+    auto grad_factor = std::dynamic_pointer_cast<GraduatedFactor>(factor);
+    if (grad_factor) {
+      const double r = grad_factor->residual(values);
+      const auto dist = boost::math::chi_squared_distribution<double>(factor->dim());
+      cost += 0.5 * std::min(r * r, boost::math::quantile(dist, *params_.never_worse_chisq));
+    } else {
+      cost += factor->error(values);
+    }
+  }
+  return cost;
 }
 
 /*********************************************************************************************************************/
@@ -139,7 +188,7 @@ std::set<size_t> RISAM::getOutliers(double chi2_outlier_thresh) {
 
   for (size_t i = 0; i < factors_.size(); i++) {
     gtsam::NonlinearFactor::shared_ptr nlf_ptr = factors_.at(i);
-    GraduatedFactor::shared_ptr grad_ptr = boost::dynamic_pointer_cast<GraduatedFactor>(nlf_ptr);
+    GraduatedFactor::shared_ptr grad_ptr = std::dynamic_pointer_cast<GraduatedFactor>(nlf_ptr);
     if (grad_ptr) {
       auto dist = boost::math::chi_squared_distribution<double>(nlf_ptr->dim());
       const double thresh = boost::math::quantile(dist, chi2_outlier_thresh);
@@ -181,6 +230,7 @@ void RISAM::updateHouseKeeping(const gtsam::NonlinearFactorGraph& new_factors,
     factors_.remove(fidx);
     mu_.at(fidx).reset();
     mu_inits_.at(fidx).reset();
+    factors_to_check_status_.erase(fidx);  // ported: or incrementMuInits reads the removed factor
   }
   variable_index_.remove(update_params.removeFactorIndices.begin(), update_params.removeFactorIndices.end(),
                          removed_factors);
@@ -190,7 +240,7 @@ void RISAM::updateHouseKeeping(const gtsam::NonlinearFactorGraph& new_factors,
 void RISAM::augmentMu(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::FactorIndices& new_factor_indices) {
   for (size_t i = 0; i < new_factors.nrFactors(); i++) {
     gtsam::FactorIndex fidx = new_factor_indices[i];
-    auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(new_factors.at(i));
+    auto grad_factor = std::dynamic_pointer_cast<GraduatedFactor>(new_factors.at(i));
 
     // Get the pointers to mu and mu_init for this factor
     std::shared_ptr<double> mu, mu_init;
@@ -219,7 +269,7 @@ void RISAM::incrementMuInits() {
   if (delta.norm() / delta.size() < params_.outlier_mu_avg_var_convergence_thresh) {
     gtsam::Values theta = solver_->calculateEstimate();
     for (auto fidx : factors_to_check_status_) {
-      auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factors_[fidx]);
+      auto grad_factor = std::dynamic_pointer_cast<GraduatedFactor>(factors_[fidx]);
       auto mahdist = grad_factor->residual(theta);
       auto dist = boost::math::chi_squared_distribution<double>(factors_[fidx]->dim());
       if (mahdist > boost::math::quantile(dist, params_.outlier_mu_chisq_upper_bound)) {
@@ -235,7 +285,7 @@ void RISAM::incrementMuInits() {
 /*********************************************************************************************************************/
 std::set<gtsam::FactorIndex> RISAM::convexifyInvolvedFactors(
     const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-    const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys, gtsam::ISAM2UpdateParams& update_params,
+    const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys, gtsam::ISAM2UpdateParams& update_params,
     UpdateResult& update_result) {
   // Gather all involved keys - Involved keys are directly induced by the new factors
   gtsam::KeySet new_factor_keys = new_factors.keys();
@@ -260,7 +310,7 @@ std::set<gtsam::FactorIndex> RISAM::convexifyInvolvedFactors(
   std::set<gtsam::FactorIndex> convex_factors;
   for (gtsam::Key affected_key : affected_keys) {
     for (gtsam::FactorIndex fidx : variable_index_[affected_key]) {
-      auto grad_factor = boost::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
+      auto grad_factor = std::dynamic_pointer_cast<GraduatedFactor>(factors_.at(fidx));
       if (grad_factor) {
         bool inside = true;            // indicates that all variables touched by this factor are in the affected set
         bool update_involved = false;  // indicates a factor touches at least one variable in the involved set

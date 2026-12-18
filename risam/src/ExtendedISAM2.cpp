@@ -82,13 +82,13 @@ double ExtendedISAM2::residual(const gtsam::Values& values) const {
   double residual = 0.0;
   for (auto factor : nonlinearFactors_) {
     // Error returns $0.5 ||h(x) - z||_Sigma^2$
-    residual += std::sqrt(2 * factor->error(values));
+    if (factor) residual += std::sqrt(2 * factor->error(values));  // ported: a removed factor leaves a null
   }
   return residual;
 }
 
 /*********************************************************************************************************************/
-double ExtendedISAM2::residual(const boost::optional<gtsam::VectorValues>& delta) const {
+double ExtendedISAM2::residual(const std::optional<gtsam::VectorValues>& delta) const {
   gtsam::Values theta = theta_;  // use but do not modify the current linearization point
   if (delta) {
     theta = theta.retract(*delta);

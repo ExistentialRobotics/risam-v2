@@ -38,6 +38,11 @@ class RISAM {
     double outlier_mu_avg_var_convergence_thresh{0.01};
     /// @brief The number of extra iterations to perform after mu convergence
     size_t number_extra_iters{1};
+    /// @brief OREN: with a value, an update with potential outliers never ends worse than refusing them. The cost
+    /// is half the squared residuals, each GraduatedFactor's capped at this quantile of the chi^2 of its dimension.
+    /// After graduating, the update iterates until that cost stops falling; if it is still above the cost before the
+    /// update, the solver is put back as it was and the new factors are added non-convex. nullopt: as published.
+    std::optional<double> never_worse_chisq;
   };
 
   /** @brief Struct containing information about the riSAM update
@@ -110,18 +115,21 @@ class RISAM {
   /// All extra involved keys will be treated as being apart of the current update wrt factor convexification
   UpdateResult update(const gtsam::NonlinearFactorGraph& new_factors = gtsam::NonlinearFactorGraph(),
                       const gtsam::Values& new_theta = gtsam::Values(),
-                      const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys = boost::none,
+                      const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys = std::nullopt,
                       const gtsam::FactorIndices& remove_factor_indices = gtsam::FactorIndices(),
-                      const boost::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = boost::none,
-                      const boost::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = boost::none,
-                      const boost::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys = boost::none,
+                      const std::optional<gtsam::FastMap<gtsam::Key, int>>& constrained_keys = std::nullopt,
+                      const std::optional<gtsam::FastList<gtsam::Key>>& no_relin_keys = std::nullopt,
+                      const std::optional<gtsam::FastList<gtsam::Key>>& extra_reelim_keys = std::nullopt,
                       bool force_relinearize = false);
 
   /// @brief Update Interface. See ISAM2 docs for details as parameters match (almost) exactly
   /// @param force_gnc_solve - overrides internal RISAM logic and performs a robust update
   UpdateResult update(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                      const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                      const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
                       const gtsam::ISAM2UpdateParams& update_params);
+
+  /// @brief OREN: the cost `Parameters::never_worse_chisq` compares, at `values`
+  double truncatedCost(const gtsam::Values& values) const;
 
   /// @brief Returns the current estimate from the solver
   gtsam::Values calculateEstimate();
@@ -154,7 +162,7 @@ class RISAM {
    * @see ISAM2::update for details on params
    */
   UpdateResult updateRobust(const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-                            const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+                            const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
                             const gtsam::ISAM2UpdateParams& update_params);
 
   /** @brief Update housekeeping information for riSAM this involved:
@@ -189,7 +197,7 @@ class RISAM {
    */
   std::set<gtsam::FactorIndex> convexifyInvolvedFactors(
       const gtsam::NonlinearFactorGraph& new_factors, const gtsam::Values& new_theta,
-      const boost::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
+      const std::optional<std::set<gtsam::Key>> extra_gnc_involved_keys,
       gtsam::ISAM2UpdateParams& internal_update_params, UpdateResult& update_result);
 };
 
